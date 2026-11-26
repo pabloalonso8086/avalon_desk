@@ -21,6 +21,8 @@ export type MacroNode = {
   branch: string | null;
   issue: string | null;
   repo_id: number | null;
+  /** Local folder of its repo. Null without repo or without path. */
+  repo_path: string | null;
   tasks: TaskNode[];
 };
 
@@ -33,12 +35,16 @@ export type EpicNode = {
   status_name: string;
   deadline: number | null;
   repo_id: number | null;
+  /** Local folder of its repo. Null without repo or without path. */
+  repo_path: string | null;
   macros: MacroNode[];
 };
 
 /** Items of one project: its epics and the macros that hang directly from it. */
 export type ProjectTree = {
   project_id: number;
+  /** Shown in the title bar, as the first part of the current location. */
+  project_name: string;
   epics: EpicNode[];
   macros: MacroNode[];
 };
@@ -53,42 +59,178 @@ export type TodoNode = {
   id: number;
   name: string;
   status_name: string;
+  /** Repo of the item. Tasks have none of their own: they use their macro's. */
+  repo_id: number | null;
+  /** Local folder of that repo. Null without repo or without path. */
+  repo_path: string | null;
+  /** Name of that repo, as its terminal shows it. Null without repo. */
+  repo_name: string | null;
   children: TodoNode[];
 };
 
+/** Name of each repo of the project, by id (see `repoDisplayName`). */
+export type RepoNames = Record<number, string>;
+
+function nameOf(repoNames: RepoNames, repoId: number | null): string | null {
+  return repoId === null ? null : repoNames[repoId] || null;
+}
+
 /** Epics, macros and tasks of the project, and only those. Empty outside Tauri. */
 export async function getProjectTree(projectId: number): Promise<ProjectTree> {
-  if (!isTauri()) return { project_id: projectId, epics: [], macros: [] };
+  if (!isTauri()) return { project_id: projectId, project_name: "", epics: [], macros: [] };
   return invoke<ProjectTree>("get_project_tree", { projectId });
 }
 
-function taskNode(task: TaskNode): TodoNode {
-  return { key: `task_${task.id}`, type: "task", id: task.id, name: task.name, status_name: task.status_name, children: [] };
+function taskNode(task: TaskNode, macro: MacroNode, repoNames: RepoNames): TodoNode {
+  return {
+    key: `task_${task.id}`,
+    type: "task",
+    id: task.id,
+    name: task.name,
+    status_name: task.status_name,
+    repo_id: macro.repo_id,
+    repo_path: macro.repo_path,
+    repo_name: nameOf(repoNames, macro.repo_id),
+    children: [],
+  };
 }
 
-function macroNode(macro: MacroNode): TodoNode {
+function macroNode(macro: MacroNode, repoNames: RepoNames): TodoNode {
   return {
     key: `macro_${macro.id}`,
     type: "macro",
     id: macro.id,
     name: macro.name,
     status_name: macro.status_name,
-    children: macro.tasks.map(taskNode),
+    repo_id: macro.repo_id,
+    repo_path: macro.repo_path,
+    repo_name: nameOf(repoNames, macro.repo_id),
+    children: macro.tasks.map((task) => taskNode(task, macro, repoNames)),
   };
 }
 
-function epicNode(epic: EpicNode): TodoNode {
+function epicNode(epic: EpicNode, repoNames: RepoNames): TodoNode {
   return {
     key: `epic_${epic.id}`,
     type: "epic",
     id: epic.id,
     name: epic.name,
     status_name: epic.status_name,
-    children: epic.macros.map(macroNode),
+    repo_id: epic.repo_id,
+    repo_path: epic.repo_path,
+    repo_name: nameOf(repoNames, epic.repo_id),
+    children: epic.macros.map((macro) => macroNode(macro, repoNames)),
   };
 }
 
 /** Top level of the ToDo list: epics first, then the macros without epic. */
-export function toTodoNodes(tree: ProjectTree): TodoNode[] {
-  return [...tree.epics.map(epicNode), ...tree.macros.map(macroNode)];
+export function toTodoNodes(tree: ProjectTree, repoNames: RepoNames = {}): TodoNode[] {
+  return [
+    ...tree.epics.map((epic) => epicNode(epic, repoNames)),
+    ...tree.macros.map((macro) => macroNode(macro, repoNames)),
+  ];
+}
+
+/** Item with that key at any level, or null if it is not in the list. */
+export function findTodoNode(items: TodoNode[], key: string): TodoNode | null {
+  for (const item of items) {
+    if (item.key === key) return item;
+    const found = findTodoNode(item.children, key);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Item with that key and its upper items, from the top level down to it. Empty if not found. */
+export function findTodoPath(items: TodoNode[], key: string): TodoNode[] {
+  for (const item of items) {
+    if (item.key === key) return [item];
+    const path = findTodoPath(item.children, key);
+    if (path.length > 0) return [item, ...path];
+  }
+  return [];
+}
+
+/** Any level of the hierarchy, including projects. */
+export type ItemKind = "project" | ItemType;
+
+/** One item: its type and its id (ids repeat between tables). */
+export type ItemRef = { kind: ItemKind; id: number };
+
+/** Full epic, macro or task, for the item popup. Dates are Unix seconds. */
+export type ItemDetail = {
+  kind: ItemType;
+  id: number;
+  name: string;
+  slug: string;
+  status_id: number;
+  created_at: number;
+  updated_at: number;
+  closed_at: number | null;
+  deadline: number | null;
+  /** Epics and macros. Always null for tasks: they use their macro's. */
+  repo_id: number | null;
+  /** Macros only. */
+  branch: string | null;
+  /** Macros only. */
+  issue: string | null;
+  /** Project the item belongs to, directly or through its parents. */
+  project_id: number;
+  /** Macros only: their epic (null when they hang directly from the project). */
+  epic_id: number | null;
+  /** Macros only: name of that epic. */
+  epic_name: string | null;
+  /** Whether it has lower items. Changing its status then asks for confirmation. */
+  has_children: boolean;
+};
+
+/** Data sent by the item popup. Fields that the type does not have are ignored. */
+export type ItemInput = {
+  name: string;
+  slug: string;
+  status_id: number | null;
+  deadline: number | null;
+  repo_id: number | null;
+  branch: string | null;
+  issue: string | null;
+};
+
+export async function getItem(kind: ItemType, id: number): Promise<ItemDetail> {
+  return invoke<ItemDetail>("get_item", { kind, id });
+}
+
+/**
+ * Creates an epic (in a project), a macro (in a project or an epic) or a task (in a macro).
+ * Its status propagates up. Fails with `item_name_required`, `item_invalid_parent` or
+ * `macro_branch_requires_repo`.
+ */
+export async function createItem(kind: ItemType, parent: ItemRef, input: ItemInput): Promise<ItemDetail> {
+  return invoke<ItemDetail>("create_item", { kind, parent, input });
+}
+
+/** Updates an epic, macro or task. A new status propagates down and up. */
+export async function updateItem(kind: ItemType, id: number, input: ItemInput): Promise<ItemDetail> {
+  return invoke<ItemDetail>("update_item", { kind, id, input });
+}
+
+/**
+ * Moves a macro (with its tasks) into an epic of the same project. The statuses of the
+ * new and old parents are recalculated. Fails with `item_move_other_project`.
+ */
+export async function moveMacroToEpic(macroId: number, epicId: number): Promise<ItemDetail> {
+  return invoke<ItemDetail>("move_macro_to_epic", { macroId, epicId });
+}
+
+/**
+ * Moves a task into a macro of the same project. The statuses of the new and old macros
+ * are recalculated. Fails with `item_move_other_project`, or `item_move_other_repo` for a
+ * task of a GitHub issue moved to a macro of another repo.
+ */
+export async function moveTaskToMacro(taskId: number, macroId: number): Promise<ItemDetail> {
+  return invoke<ItemDetail>("move_task_to_macro", { taskId, macroId });
+}
+
+/** Creates an epic in the project of the macro and puts the macro inside it. Returns the epic. */
+export async function createEpicForMacro(macroId: number, input: ItemInput): Promise<ItemDetail> {
+  return invoke<ItemDetail>("create_epic_for_macro", { macroId, input });
 }

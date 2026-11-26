@@ -2,6 +2,7 @@
 //!
 //! - `bbdd`:  SQLite database.
 //! - `notes`: Markdown files.
+//! - `agents`: events of the Claude Code hooks, read and deleted at once (`agent_state.rs`).
 //! - `docs`:  reserved for future external attachments (not created yet).
 
 use std::io;
@@ -9,6 +10,7 @@ use std::path::PathBuf;
 
 pub const DATABASE_DIR: &str = "bbdd";
 pub const NOTES_DIR: &str = "notes";
+pub const AGENTS_DIR: &str = "agents";
 #[allow(dead_code)]
 pub const DOCS_DIR: &str = "docs";
 pub const DATABASE_FILE: &str = "avalon.db";
@@ -18,6 +20,7 @@ pub struct AppPaths {
     pub root: PathBuf,
     pub database_dir: PathBuf,
     pub notes_dir: PathBuf,
+    pub agents_dir: PathBuf,
 }
 
 impl AppPaths {
@@ -33,9 +36,11 @@ impl AppPaths {
             root: root.clone(),
             database_dir: root.join(DATABASE_DIR),
             notes_dir: root.join(NOTES_DIR),
+            agents_dir: root.join(AGENTS_DIR),
         };
         std::fs::create_dir_all(&paths.database_dir)?;
         std::fs::create_dir_all(&paths.notes_dir)?;
+        std::fs::create_dir_all(&paths.agents_dir)?;
         Ok(paths)
     }
 

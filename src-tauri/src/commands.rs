@@ -7,18 +7,30 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use rusqlite::Connection;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
+use crate::db::github_accounts::{self, GithubAccount, OwnerRule};
+use crate::db::item_edit::{self, ItemDetail, ItemInput};
+use crate::db::item_move;
+use crate::db::item_ref::{ItemKind, ItemRef};
 use crate::db::items::{self, ProjectTree};
 use crate::db::projects::{self, ProjectCatalogEntry, ProjectDetail, ProjectInput, ProjectMenuEntry};
 use crate::db::repos::{self, Repo};
 use crate::db::statuses::{self, Status};
-use crate::settings::{AppSettings, PanelSize, Settings};
+use crate::explorer::{self, DirEntry};
+use crate::explorer_watch::{ExplorerChange, ExplorerWatchers};
+use crate::git::{self, Branch};
+use crate::github::{self, AccountCheck, GhLogin};
+use crate::notes::Notes;
+use crate::settings::{AppSettings, MainViewLayout, PanelSize, Settings};
+use crate::terminal::{TerminalEvent, Terminals};
 
 pub struct Database(pub Mutex<Connection>);
 
 /// Error returned when creating a repo without URL.
 const ERROR_REPO_URL_REQUIRED: &str = "repo_url_required";
+/// Detecting the account of a repo whose URL is not from github.com.
+const ERROR_NOT_GITHUB: &str = "github_not_a_repo";
 
 fn to_message(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -72,24 +84,31 @@ pub fn list_statuses(db: State<'_, Database>) -> Result<Vec<Status>, String> {
     statuses::list(&conn).map_err(to_message)
 }
 
+/// Repos of a project.
 #[tauri::command]
-pub fn list_repos(db: State<'_, Database>) -> Result<Vec<Repo>, String> {
+pub fn list_repos(db: State<'_, Database>, project_id: i64) -> Result<Vec<Repo>, String> {
     let conn = db.0.lock().map_err(to_message)?;
-    repos::list(&conn).map_err(to_message)
+    repos::list(&conn, project_id).map_err(to_message)
 }
 
+/// Creates a repo of a project (a repo cannot exist without project).
 #[tauri::command]
-pub fn create_repo(db: State<'_, Database>, url: String, path: Option<String>) -> Result<Repo, String> {
+pub fn create_repo(
+    db: State<'_, Database>,
+    project_id: i64,
+    url: String,
+    path: Option<String>,
+) -> Result<Repo, String> {
     let url = url.trim();
     if url.is_empty() {
         return Err(ERROR_REPO_URL_REQUIRED.to_string());
     }
     let path = optional_text(path);
     let conn = db.0.lock().map_err(to_message)?;
-    repos::create(&conn, url, path.as_deref()).map_err(to_message)
+    repos::create(&conn, project_id, url, path.as_deref()).map_err(to_message)
 }
 
-/// Changes the local path of a repo. It affects every project linked to it.
+/// Changes the local path of a repo.
 #[tauri::command]
 pub fn update_repo_path(db: State<'_, Database>, id: i64, path: Option<String>) -> Result<(), String> {
     let path = optional_text(path);
@@ -120,4 +139,260 @@ pub fn set_sidebar_width(settings: State<'_, Settings>, width: u32) -> Result<Pa
 #[tauri::command]
 pub fn set_theme(settings: State<'_, Settings>, theme: String) -> Result<String, String> {
     settings.set_theme(&theme).map_err(to_message)
+}
+
+/// Saves whether `main`, `develop` and `master` are hidden in the item popup.
+#[tauri::command]
+pub fn set_hide_main_branches(settings: State<'_, Settings>, hide: bool) -> Result<bool, String> {
+    settings.set_hide_main_branches(hide).map_err(to_message)
+}
+
+/// Direct children of a folder, for the file explorer of the project view.
+#[tauri::command]
+pub fn list_dir(path: String) -> Result<Vec<DirEntry>, String> {
+    explorer::list_dir(Path::new(path.trim())).map_err(to_message)
+}
+
+/// Watches a folder recursively. The folders whose contents change (entries created,
+/// deleted or renamed) arrive through `on_change`. Returns the watch id.
+#[tauri::command]
+pub fn explorer_watch(
+    watchers: State<'_, ExplorerWatchers>,
+    path: String,
+    on_change: tauri::ipc::Channel<ExplorerChange>,
+) -> Result<u32, String> {
+    watchers.watch(Path::new(path.trim()), on_change)
+}
+
+#[tauri::command]
+pub fn explorer_unwatch(watchers: State<'_, ExplorerWatchers>, id: u32) {
+    watchers.unwatch(id);
+}
+
+/// Saves which side columns of the project view are visible (ToDo, file explorer).
+#[tauri::command]
+pub fn set_main_view_panels(
+    settings: State<'_, Settings>,
+    todo_visible: bool,
+    explorer_visible: bool,
+) -> Result<MainViewLayout, String> {
+    settings
+        .set_main_view_panels(todo_visible, explorer_visible)
+        .map_err(to_message)
+}
+
+/// Epic, macro or task, for the item popup. Projects are not supported (`item_not_editable`).
+#[tauri::command]
+pub fn get_item(db: State<'_, Database>, kind: ItemKind, id: i64) -> Result<ItemDetail, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    item_edit::get(&conn, ItemRef::new(kind, id)).map_err(to_message)
+}
+
+/// Creates an epic, macro or task under `parent`, propagating its status up.
+#[tauri::command]
+pub fn create_item(
+    db: State<'_, Database>,
+    kind: ItemKind,
+    parent: ItemRef,
+    input: ItemInput,
+) -> Result<ItemDetail, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    item_edit::create(&conn, kind, parent, &input).map_err(to_message)
+}
+
+/// Updates an epic, macro or task, propagating a new status down and up.
+#[tauri::command]
+pub fn update_item(db: State<'_, Database>, kind: ItemKind, id: i64, input: ItemInput) -> Result<ItemDetail, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    item_edit::update(&conn, ItemRef::new(kind, id), &input).map_err(to_message)
+}
+
+/// Moves a macro (with its tasks) into an epic of the same project. Returns the macro.
+#[tauri::command]
+pub fn move_macro_to_epic(db: State<'_, Database>, macro_id: i64, epic_id: i64) -> Result<ItemDetail, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    item_move::move_macro_to_epic(&conn, macro_id, epic_id).map_err(to_message)
+}
+
+/// Moves a task into a macro of the same project. Returns the task.
+#[tauri::command]
+pub fn move_task_to_macro(db: State<'_, Database>, task_id: i64, macro_id: i64) -> Result<ItemDetail, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    item_move::move_task_to_macro(&conn, task_id, macro_id).map_err(to_message)
+}
+
+/// Creates an epic in the project of the macro and moves the macro into it. Returns the epic.
+#[tauri::command]
+pub fn create_epic_for_macro(db: State<'_, Database>, macro_id: i64, input: ItemInput) -> Result<ItemDetail, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    item_move::create_epic_for_macro(&conn, macro_id, &input).map_err(to_message)
+}
+
+/// Local and remote branches of the repo cloned in `path`. Async: it runs git.
+#[tauri::command]
+pub async fn list_branches(path: String) -> Result<Vec<Branch>, String> {
+    git::list_branches(Path::new(path.trim())).map_err(to_message)
+}
+
+/// Branch checked out in `path` (`None` when HEAD is detached). Async: it runs git.
+#[tauri::command]
+pub async fn current_branch(path: String) -> Result<Option<String>, String> {
+    git::current_branch(Path::new(path.trim())).map_err(to_message)
+}
+
+/// Synchronizes the GitHub repos of a project now (GitHub icon of the sidebar). Waits if
+/// another synchronization is running. Progress also arrives as `github-sync-*` events.
+#[tauri::command]
+pub async fn github_sync(app: AppHandle, project_id: i64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::github_sync::sync(&app, Some(project_id)))
+        .await
+        .map_err(to_message)?
+}
+
+/// GitHub accounts of Avalon (only their logins: the tokens stay in `gh`).
+#[tauri::command]
+pub fn list_github_accounts(db: State<'_, Database>) -> Result<Vec<GithubAccount>, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    github_accounts::list(&conn).map_err(to_message)
+}
+
+/// Accounts logged in to `gh` for github.com, to choose one when adding an account.
+#[tauri::command]
+pub async fn list_gh_logins() -> Result<Vec<GhLogin>, String> {
+    tauri::async_runtime::spawn_blocking(github::gh_logins).await.map_err(to_message)?
+}
+
+/// Opens a console with `gh auth login` to log in to a new account.
+#[tauri::command]
+pub fn open_gh_login() -> Result<(), String> {
+    github::open_login_console()
+}
+
+/// Adds an account logged in to `gh`. Fails with `github_account_exists` or
+/// `github_account_login_required`.
+#[tauri::command]
+pub fn add_github_account(db: State<'_, Database>, label: String, login: String) -> Result<GithubAccount, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    github_accounts::create(&conn, &label, &login)
+}
+
+/// Removes an account from Avalon. It stays logged in to `gh`.
+#[tauri::command]
+pub fn remove_github_account(db: State<'_, Database>, id: i64) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    github_accounts::delete(&conn, id).map_err(to_message)
+}
+
+#[tauri::command]
+pub fn set_default_github_account(db: State<'_, Database>, id: i64) -> Result<(), String> {
+    let mut conn = db.0.lock().map_err(to_message)?;
+    github_accounts::set_default(&mut conn, id).map_err(to_message)
+}
+
+/// Checks an account against GitHub (token, permissions, avatar).
+#[tauri::command]
+pub async fn verify_github_account(login: String) -> Result<AccountCheck, String> {
+    tauri::async_runtime::spawn_blocking(move || github::verify_account(&login)).await.map_err(to_message)
+}
+
+#[tauri::command]
+pub fn list_github_owner_rules(db: State<'_, Database>) -> Result<Vec<OwnerRule>, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    github_accounts::list_owner_rules(&conn).map_err(to_message)
+}
+
+/// Creates or replaces the account of an owner. Fails with `github_owner_required`.
+#[tauri::command]
+pub fn set_github_owner_rule(db: State<'_, Database>, owner: String, account_id: i64) -> Result<OwnerRule, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    github_accounts::set_owner_rule(&conn, &owner, account_id)
+}
+
+#[tauri::command]
+pub fn delete_github_owner_rule(db: State<'_, Database>, owner: String) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    github_accounts::delete_owner_rule(&conn, &owner).map_err(to_message)
+}
+
+/// Chooses the account of a repo (`None`: owner rule or default account).
+#[tauri::command]
+pub fn set_repo_github_account(db: State<'_, Database>, repo_id: i64, account_id: Option<i64>) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    github_accounts::set_repo_account(&conn, repo_id, account_id).map_err(to_message)
+}
+
+/// First account (default one first) that can read the repo of `url`. `None` if none can.
+/// Fails with `github_not_a_repo` when the URL is not from github.com.
+#[tauri::command]
+pub async fn detect_repo_github_account(app: AppHandle, url: String) -> Result<Option<i64>, String> {
+    let repo = github::parse_repo_url(&url).ok_or_else(|| ERROR_NOT_GITHUB.to_string())?;
+    let mut accounts = {
+        let db = app.state::<Database>();
+        let conn = db.0.lock().map_err(to_message)?;
+        github_accounts::list(&conn).map_err(to_message)?
+    };
+    accounts.sort_by_key(|account| !account.is_default);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut last_error = None;
+        for account in accounts {
+            let token = match github::account_token(&account.login) {
+                Ok(token) => token,
+                Err(error) => {
+                    last_error = Some(error);
+                    continue;
+                }
+            };
+            match github::has_access(&token, &repo) {
+                Ok(true) => return Ok(Some(account.id)),
+                Ok(false) => {}
+                Err(error) => last_error = Some(error),
+            }
+        }
+        // No account with access. If every try failed for other reasons, say why.
+        match last_error {
+            Some(error) if error == github::ERROR_GH_NOT_FOUND => Err(error),
+            _ => Ok(None),
+        }
+    })
+    .await
+    .map_err(to_message)?
+}
+
+/// Notes of an item (`<item_type>_<id>.md`). Creates the empty file the first time.
+#[tauri::command]
+pub fn open_note(notes: State<'_, Notes>, kind: ItemKind, id: i64) -> Result<String, String> {
+    notes.open(ItemRef::new(kind, id)).map_err(to_message)
+}
+
+/// Replaces the notes of an item.
+#[tauri::command]
+pub fn save_note(notes: State<'_, Notes>, kind: ItemKind, id: i64, content: String) -> Result<(), String> {
+    notes.save(ItemRef::new(kind, id), &content).map_err(to_message)
+}
+
+/// Opens a shell in `cwd`. Its output arrives through `on_event`. Returns the session id.
+#[tauri::command]
+pub fn terminal_open(
+    terminals: State<'_, Terminals>,
+    cwd: String,
+    cols: u16,
+    rows: u16,
+    on_event: tauri::ipc::Channel<TerminalEvent>,
+) -> Result<u32, String> {
+    terminals.open(Path::new(&cwd), cols, rows, on_event)
+}
+
+#[tauri::command]
+pub fn terminal_write(terminals: State<'_, Terminals>, id: u32, data: String) -> Result<(), String> {
+    terminals.write(id, &data)
+}
+
+#[tauri::command]
+pub fn terminal_resize(terminals: State<'_, Terminals>, id: u32, cols: u16, rows: u16) -> Result<(), String> {
+    terminals.resize(id, cols, rows)
+}
+
+#[tauri::command]
+pub fn terminal_close(terminals: State<'_, Terminals>, id: u32) {
+    terminals.close(id);
 }

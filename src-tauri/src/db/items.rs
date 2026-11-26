@@ -28,6 +28,8 @@ pub struct MacroNode {
     pub branch: Option<String>,
     pub issue: Option<String>,
     pub repo_id: Option<i64>,
+    /// Local folder of its repo (`repos.path`). Null without repo or without path.
+    pub repo_path: Option<String>,
     pub tasks: Vec<TaskNode>,
 }
 
@@ -41,6 +43,8 @@ pub struct EpicNode {
     pub status_name: String,
     pub deadline: Option<i64>,
     pub repo_id: Option<i64>,
+    /// Local folder of its repo (`repos.path`). Null without repo or without path.
+    pub repo_path: Option<String>,
     pub macros: Vec<MacroNode>,
 }
 
@@ -49,6 +53,8 @@ pub struct EpicNode {
 #[derive(Debug, Serialize)]
 pub struct ProjectTree {
     pub project_id: i64,
+    /// Shown in the title bar, as the first part of the current location.
+    pub project_name: String,
     pub epics: Vec<EpicNode>,
     pub macros: Vec<MacroNode>,
 }
@@ -60,6 +66,8 @@ const PROJECT_MACRO_IDS: &str = "SELECT id FROM macros
 
 /// Loads the epics, macros and tasks that belong to the project, and only those.
 pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<ProjectTree> {
+    let project_name: String =
+        conn.query_row("SELECT name FROM projects WHERE id = ?1", [project_id], |row| row.get(0))?;
     let mut tasks_by_macro = load_tasks(conn, project_id)?;
 
     // Macros, split between the project (no epic) and each epic.
@@ -67,9 +75,10 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
     let mut macros_by_epic: HashMap<i64, Vec<MacroNode>> = HashMap::new();
     let mut stmt = conn.prepare(&format!(
         "SELECT m.id, m.name, m.slug, m.status_id, s.name, m.deadline,
-                m.branch, m.issue, m.repo_id, m.epic_id
+                m.branch, m.issue, m.repo_id, m.epic_id, r.path
          FROM macros m
          JOIN statuses s ON s.id = m.status_id
+         LEFT JOIN repos r ON r.id = m.repo_id
          WHERE m.id IN ({PROJECT_MACRO_IDS})
          ORDER BY m.id"
     ))?;
@@ -86,6 +95,7 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
             branch: row.get(6)?,
             issue: row.get(7)?,
             repo_id: row.get(8)?,
+            repo_path: row.get(10)?,
             tasks: tasks_by_macro.remove(&id).unwrap_or_default(),
         };
         match row.get::<_, Option<i64>>(9)? {
@@ -95,9 +105,10 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
     }
 
     let mut stmt = conn.prepare(
-        "SELECT e.id, e.name, e.slug, e.status_id, s.name, e.deadline, e.repo_id
+        "SELECT e.id, e.name, e.slug, e.status_id, s.name, e.deadline, e.repo_id, r.path
          FROM epics e
          JOIN statuses s ON s.id = e.status_id
+         LEFT JOIN repos r ON r.id = e.repo_id
          WHERE e.project_id = ?1
          ORDER BY e.id",
     )?;
@@ -113,12 +124,14 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
             status_name: row.get(4)?,
             deadline: row.get(5)?,
             repo_id: row.get(6)?,
+            repo_path: row.get(7)?,
             macros: macros_by_epic.remove(&id).unwrap_or_default(),
         });
     }
 
     Ok(ProjectTree {
         project_id,
+        project_name,
         epics,
         macros: direct_macros,
     })
@@ -239,5 +252,35 @@ mod tests {
         assert_eq!(tree.macros[0].slug, "macro-direct-a");
         assert_eq!(tree.macros[0].tasks.len(), 1);
         assert_eq!(tree.macros[0].tasks[0].slug, "task-direct-a");
+    }
+
+    #[test]
+    fn includes_the_repo_path_of_epics_and_macros() {
+        let conn = open_in_memory();
+        let project = insert_project(&conn, "p");
+        conn.execute(
+            "INSERT INTO repos (url, path, project_id) VALUES ('https://example.com/a.git', 'C:/repos/a', ?1)",
+            [project],
+        )
+        .unwrap();
+        let repo_with_path = conn.last_insert_rowid();
+        conn.execute("INSERT INTO repos (url, project_id) VALUES ('https://example.com/b.git', ?1)", [project])
+            .unwrap();
+        let repo_without_path = conn.last_insert_rowid();
+
+        let epic = insert_epic(&conn, "epic", project);
+        conn.execute("UPDATE epics SET repo_id = ?1 WHERE id = ?2", params![repo_with_path, epic])
+            .unwrap();
+        let in_epic = insert_macro(&conn, "macro-in-epic", None, Some(epic));
+        conn.execute("UPDATE macros SET repo_id = ?1 WHERE id = ?2", params![repo_without_path, in_epic])
+            .unwrap();
+        insert_macro(&conn, "macro-without-repo", Some(project), None);
+
+        let tree = project_tree(&conn, project).unwrap();
+        assert_eq!(tree.epics[0].repo_path.as_deref(), Some("C:/repos/a"));
+        assert_eq!(tree.epics[0].macros[0].repo_id, Some(repo_without_path));
+        assert_eq!(tree.epics[0].macros[0].repo_path, None);
+        assert_eq!(tree.macros[0].repo_id, None);
+        assert_eq!(tree.macros[0].repo_path, None);
     }
 }

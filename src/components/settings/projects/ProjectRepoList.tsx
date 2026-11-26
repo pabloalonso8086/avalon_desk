@@ -1,18 +1,23 @@
 import { useTranslation } from "~/i18n";
+import type { GithubAccount } from "~/lib/api/githubAccounts";
 import type { Repo } from "~/lib/api/repos";
 import { ProjectRepoItem } from "./ProjectRepoItem";
 
-/** Repositories linked to the project in the form. */
+/** Repositories of the project in the form. */
 export function ProjectRepoList({
   repos,
   pathOf,
   onPathChange,
-  onUnlink,
+  accounts,
+  accountOf,
+  onAccountChange,
 }: {
   repos: Repo[];
   pathOf: (repo: Repo) => string;
   onPathChange: (repoId: number, path: string) => void;
-  onUnlink: (repoId: number) => void;
+  accounts: GithubAccount[];
+  accountOf: (repo: Repo) => number | null;
+  onAccountChange: (repoId: number, accountId: number | null) => void;
 }) {
   const t = useTranslation("projectRepoList");
 
@@ -28,7 +33,9 @@ export function ProjectRepoList({
           repo={repo}
           path={pathOf(repo)}
           onPathChange={(path) => onPathChange(repo.id, path)}
-          onUnlink={() => onUnlink(repo.id)}
+          accounts={accounts}
+          accountId={accountOf(repo)}
+          onAccountChange={(accountId) => onAccountChange(repo.id, accountId)}
         />
       ))}
     </ul>

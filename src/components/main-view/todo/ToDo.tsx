@@ -1,40 +1,39 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "~/i18n";
-import { getProjectTree, toTodoNodes } from "~/lib/api/items";
-import type { TodoNode } from "~/lib/api/items";
+import type { ItemType, TodoNode } from "~/lib/api/items";
+import type { ProjectTreeState } from "../useProjectTree";
+import { TodoDragProvider } from "./TodoDragProvider";
 import { TodoList } from "./TodoList";
-
-type LoadState =
-  | { kind: "loading" }
-  | { kind: "error"; message: string }
-  | { kind: "ready"; items: TodoNode[] };
+import { TodoToolbar } from "./TodoToolbar";
 
 /**
- * Epics, macros and tasks of one project, nested by hierarchy.
- * Reloads every time the project view becomes active, to pick up external changes.
+ * Epics, macros and tasks of one project, nested by hierarchy, with a top bar to add items.
+ * Clicking an item selects it; double-clicking it (or F2) opens its popup.
+ * Dragging a macro onto an epic, or a task onto a macro, moves it there (`onMove`); a
+ * failed move shows `error`.
  */
-export function ToDo({ projectId, active }: { projectId: number; active: boolean }) {
+export function ToDo({
+  state,
+  selected,
+  onSelect,
+  onEdit,
+  onAdd,
+  onMove,
+  error,
+}: {
+  state: ProjectTreeState;
+  selected: TodoNode | null;
+  onSelect: (item: TodoNode) => void;
+  onEdit: (item: TodoNode) => void;
+  onAdd: (type: ItemType) => void;
+  onMove: (item: TodoNode, target: TodoNode) => void;
+  /** Error of the last action on the list (moving an item). */
+  error: string | null;
+}) {
   const t = useTranslation("todo");
-  const [state, setState] = useState<LoadState>({ kind: "loading" });
-
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    getProjectTree(projectId)
-      .then((tree) => {
-        if (!cancelled) setState({ kind: "ready", items: toTodoNodes(tree) });
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setState({ kind: "error", message: String(error) });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [projectId, active]);
-
   return (
     <div className="todo">
-      <h2 className="todo__title">{t("title")}</h2>
+      <TodoToolbar current={selected} onAdd={onAdd} />
+      {error && <p className="todo__message todo__message--error">{error}</p>}
       {state.kind === "loading" && <p className="todo__message">{t("loading")}</p>}
       {state.kind === "error" && (
         <p className="todo__message todo__message--error">
@@ -45,7 +44,9 @@ export function ToDo({ projectId, active }: { projectId: number; active: boolean
         (state.items.length === 0 ? (
           <p className="todo__message">{t("empty")}</p>
         ) : (
-          <TodoList items={state.items} />
+          <TodoDragProvider onMove={onMove}>
+            <TodoList items={state.items} selectedKey={selected?.key ?? null} onSelect={onSelect} onEdit={onEdit} />
+          </TodoDragProvider>
         ))}
     </div>
   );

@@ -5,6 +5,8 @@ export type ProjectMenuEntry = {
   id: number;
   slug: string;
   name: string;
+  /** The project has at least one repository. */
+  has_repos: boolean;
 };
 
 /** Row of the project catalog (Projects setting). */
@@ -17,7 +19,7 @@ export type ProjectCatalogEntry = {
   repo_count: number;
 };
 
-/** Full project, with the ids of its linked repos. Dates are Unix seconds. */
+/** Full project. Dates are Unix seconds. Its repos are listed with `listRepos`. */
 export type ProjectDetail = {
   id: number;
   name: string;
@@ -27,7 +29,6 @@ export type ProjectDetail = {
   updated_at: number;
   closed_at: number | null;
   deadline: number | null;
-  repo_ids: number[];
   /** Whether the project has epics or macros. Its status is then locked in the form. */
   has_children: boolean;
 };
@@ -38,7 +39,6 @@ export type ProjectInput = {
   slug: string;
   status_id: number | null;
   deadline: number | null;
-  repo_ids: number[];
 };
 
 /** Lists the projects shown in the sidebar menu. Empty outside Tauri (plain browser). */

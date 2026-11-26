@@ -41,6 +41,40 @@
       }
     }
   },
+  "layoutControls": {
+    "languages": {
+      "en": {
+        "label": "Project view layout"
+      },
+      "es": {
+        "label": "Distribución de la vista de proyecto"
+      }
+    }
+  },
+  "todoPanelToggle": {
+    "languages": {
+      "en": {
+        "show": "Show ToDo",
+        "hide": "Hide ToDo"
+      },
+      "es": {
+        "show": "Mostrar ToDo",
+        "hide": "Ocultar ToDo"
+      }
+    }
+  },
+  "explorerPanelToggle": {
+    "languages": {
+      "en": {
+        "show": "Show file explorer",
+        "hide": "Hide file explorer"
+      },
+      "es": {
+        "show": "Mostrar explorador de archivos",
+        "hide": "Ocultar explorador de archivos"
+      }
+    }
+  },
   "homeMenuItem": {
     "languages": {
       "en": {
@@ -63,6 +97,88 @@
       }
     }
   },
+  "githubSyncButton": {
+    "languages": {
+      "en": {
+        "sync": "Sync with GitHub",
+        "syncing": "Syncing with GitHub…",
+        "error": "The last GitHub sync failed:",
+        "ghNotFound": "GitHub sync needs the GitHub CLI (gh) installed and logged in (gh auth login)",
+        "noAccount": "no GitHub account. Choose one for the repo in Settings > Projects, or add an organization rule or a default account in Settings > Accounts",
+        "accountNotLoggedIn": "the account is not logged in to the GitHub CLI. Log in with gh auth login",
+        "saml": "the organization requires SAML SSO: authorize GitHub CLI for it (github.com/settings/applications) or log in again with gh auth login."
+      },
+      "es": {
+        "sync": "Sincronizar con GitHub",
+        "syncing": "Sincronizando con GitHub…",
+        "error": "La última sincronización con GitHub ha fallado:",
+        "ghNotFound": "Para sincronizar con GitHub hace falta GitHub CLI (gh) instalado y con sesión iniciada (gh auth login)",
+        "noAccount": "sin cuenta de GitHub. Elige una para el repositorio en Ajustes > Proyectos, o añade una regla de organización o una cuenta por defecto en Ajustes > Cuentas",
+        "accountNotLoggedIn": "la cuenta no tiene sesión en GitHub CLI. Inicia sesión con gh auth login",
+        "saml": "la organización exige SAML SSO: autoriza GitHub CLI para ella (github.com/settings/applications) o vuelve a iniciar sesión con gh auth login."
+      }
+    }
+  },
+  "terminalMenu": {
+    "languages": {
+      "en": {
+        "title": "Terminals",
+        "empty": "No terminals running",
+        "error": "Could not open the terminal"
+      },
+      "es": {
+        "title": "Terminales",
+        "empty": "No hay terminales en ejecución",
+        "error": "No se ha podido abrir la terminal"
+      }
+    }
+  },
+  "claudeStateIcon": {
+    "languages": {
+      "en": {
+        "idle": "Claude Code is ready",
+        "working": "Claude Code is working",
+        "waiting": "Claude Code is waiting for you",
+        "done": "Claude Code has finished"
+      },
+      "es": {
+        "idle": "Claude Code está listo",
+        "working": "Claude Code está trabajando",
+        "waiting": "Claude Code te está esperando",
+        "done": "Claude Code ha terminado"
+      }
+    }
+  },
+  "terminalMenuItemInfo": {
+    "languages": {
+      "en": {
+        "detached": "Detached HEAD"
+      },
+      "es": {
+        "detached": "HEAD separado"
+      }
+    }
+  },
+  "newTerminalButton": {
+    "languages": {
+      "en": {
+        "hint": "Open a terminal in the repository folder of the selected item",
+        "alreadyOpen": "This repository already has an open terminal",
+        "noItem": "Select an epic or a macro to open a terminal",
+        "noTask": "Tasks do not open terminals: select an epic or a macro",
+        "noRepo": "The item has no repository",
+        "noPath": "The repository has no local folder"
+      },
+      "es": {
+        "hint": "Abrir una terminal en la carpeta del repositorio del ítem seleccionado",
+        "alreadyOpen": "Este repositorio ya tiene una terminal abierta",
+        "noItem": "Selecciona una épica o una macro para abrir una terminal",
+        "noTask": "Las tareas no abren terminales: selecciona una épica o una macro",
+        "noRepo": "El ítem no tiene repositorio",
+        "noPath": "El repositorio no tiene carpeta local"
+      }
+    }
+  },
   "settingsMenuItem": {
     "languages": {
       "en": {
@@ -77,11 +193,15 @@
     "languages": {
       "en": {
         "theme": "Theme",
-        "projects": "Projects"
+        "projects": "Projects",
+        "general": "General",
+        "accounts": "Accounts"
       },
       "es": {
         "theme": "Tema",
-        "projects": "Proyectos"
+        "projects": "Proyectos",
+        "general": "General",
+        "accounts": "Cuentas"
       }
     }
   },
@@ -94,6 +214,178 @@
       "es": {
         "title": "Tema",
         "saveError": "No se ha podido guardar el tema:"
+      }
+    }
+  },
+  "generalSettings": {
+    "languages": {
+      "en": {
+        "title": "General",
+        "hideMainBranches": "Hide main branches (main, develop, master)",
+        "loadError": "Could not load the settings:",
+        "saveError": "Could not save the setting:"
+      },
+      "es": {
+        "title": "General",
+        "hideMainBranches": "Ocultar ramas principales (main, develop, master)",
+        "loadError": "No se han podido cargar los ajustes:",
+        "saveError": "No se ha podido guardar el ajuste:"
+      }
+    }
+  },
+  "accountsSettings": {
+    "languages": {
+      "en": {
+        "title": "Accounts",
+        "intro": "GitHub accounts used to synchronize the repositories (github.com only). Avalon only stores the login: the tokens stay in the GitHub CLI (gh). A repository uses its own account, else the rule of its organization, else the default account; without any of them it is not synchronized.",
+        "rulesTitle": "Organization rules",
+        "rulesIntro": "Account used for every repository of a user or organization, unless the repository has its own.",
+        "loadError": "The accounts could not be loaded:",
+        "loginsError": "The GitHub CLI accounts could not be read:",
+        "saveError": "The change could not be saved:"
+      },
+      "es": {
+        "title": "Cuentas",
+        "intro": "Cuentas de GitHub con las que se sincronizan los repositorios (solo github.com). Avalon solo guarda el login: los tokens se quedan en GitHub CLI (gh). Un repositorio usa su propia cuenta; si no tiene, la regla de su organización; si no, la cuenta por defecto. Sin ninguna, no se sincroniza.",
+        "rulesTitle": "Reglas por organización",
+        "rulesIntro": "Cuenta que usan todos los repositorios de un usuario u organización, salvo los que tengan una propia.",
+        "loadError": "No se han podido cargar las cuentas:",
+        "loginsError": "No se han podido leer las cuentas de GitHub CLI:",
+        "saveError": "No se ha podido guardar el cambio:"
+      }
+    }
+  },
+  "githubAccountList": {
+    "languages": {
+      "en": {
+        "empty": "No accounts yet. Add one logged in to the GitHub CLI."
+      },
+      "es": {
+        "empty": "Todavía no hay cuentas. Añade una con sesión en GitHub CLI."
+      }
+    }
+  },
+  "githubAccountItem": {
+    "languages": {
+      "en": {
+        "default": "Default",
+        "verify": "Check",
+        "makeDefault": "Make default",
+        "remove": "Remove",
+        "syncFailed": "The last synchronization with this account failed."
+      },
+      "es": {
+        "default": "Por defecto",
+        "verify": "Comprobar",
+        "makeDefault": "Usar por defecto",
+        "remove": "Quitar",
+        "syncFailed": "La última sincronización con esta cuenta ha fallado."
+      }
+    }
+  },
+  "githubAccountStatus": {
+    "languages": {
+      "en": {
+        "checking": "Checking…",
+        "valid": "Working",
+        "unauthorized": "GitHub rejects the token (401). Log in again with gh auth login.",
+        "missing_scopes": "The token lacks the repo scope: private repositories cannot be read. Run gh auth refresh -s repo.",
+        "not_logged_in": "Not logged in to the GitHub CLI. Log in with gh auth login.",
+        "error": "Could not be checked:"
+      },
+      "es": {
+        "checking": "Comprobando…",
+        "valid": "Funciona",
+        "unauthorized": "GitHub rechaza el token (401). Vuelve a iniciar sesión con gh auth login.",
+        "missing_scopes": "Al token le falta el permiso repo: no se pueden leer repositorios privados. Ejecuta gh auth refresh -s repo.",
+        "not_logged_in": "Sin sesión en GitHub CLI. Inicia sesión con gh auth login.",
+        "error": "No se ha podido comprobar:"
+      }
+    }
+  },
+  "newGithubAccountForm": {
+    "languages": {
+      "en": {
+        "title": "Add account",
+        "login": "GitHub CLI account",
+        "label": "Name",
+        "labelHint": "Optional. By default, the login.",
+        "add": "Add account",
+        "ghLogin": "Log in with gh…",
+        "refresh": "Refresh",
+        "loginHint": "To use another account, press \"Log in with gh…\", finish in the console that opens and then press \"Refresh\".",
+        "errorExists": "That account is already added.",
+        "loginUnsupported": "Opening the login console only works on Windows. Run gh auth login in a terminal.",
+        "errorGeneric": "The account could not be added:"
+      },
+      "es": {
+        "title": "Añadir cuenta",
+        "login": "Cuenta de GitHub CLI",
+        "label": "Nombre",
+        "labelHint": "Opcional. Por defecto, el login.",
+        "add": "Añadir cuenta",
+        "ghLogin": "Iniciar sesión con gh…",
+        "refresh": "Actualizar",
+        "loginHint": "Para usar otra cuenta, pulsa \"Iniciar sesión con gh…\", termina en la consola que se abre y después pulsa \"Actualizar\".",
+        "errorExists": "Esa cuenta ya está añadida.",
+        "loginUnsupported": "Abrir la consola de inicio de sesión solo funciona en Windows. Ejecuta gh auth login en una terminal.",
+        "errorGeneric": "No se ha podido añadir la cuenta:"
+      }
+    }
+  },
+  "ghLoginSelect": {
+    "languages": {
+      "en": {
+        "active": "active",
+        "invalid": "invalid token",
+        "none": "No accounts left in the GitHub CLI"
+      },
+      "es": {
+        "active": "activa",
+        "invalid": "token no válido",
+        "none": "No quedan cuentas en GitHub CLI"
+      }
+    }
+  },
+  "ownerRuleList": {
+    "languages": {
+      "en": {
+        "empty": "No rules."
+      },
+      "es": {
+        "empty": "No hay reglas."
+      }
+    }
+  },
+  "ownerRuleItem": {
+    "languages": {
+      "en": {
+        "account": "Account",
+        "remove": "Remove"
+      },
+      "es": {
+        "account": "Cuenta",
+        "remove": "Quitar"
+      }
+    }
+  },
+  "newOwnerRuleForm": {
+    "languages": {
+      "en": {
+        "title": "Add rule",
+        "owner": "User or organization",
+        "ownerHint": "As in the URL: github.com/<owner>/repo.",
+        "account": "Account",
+        "add": "Add rule",
+        "noAccounts": "Add an account to create rules."
+      },
+      "es": {
+        "title": "Añadir regla",
+        "owner": "Usuario u organización",
+        "ownerHint": "Como en la URL: github.com/<owner>/repo.",
+        "account": "Cuenta",
+        "add": "Añadir regla",
+        "noAccounts": "Añade una cuenta para crear reglas."
       }
     }
   },
@@ -145,7 +437,10 @@
         "update": "Update",
         "saved": "Project saved",
         "errorNameRequired": "The name is required",
-        "errorGeneric": "Could not save the project:"
+        "errorGeneric": "Could not save the project:",
+        "reposAfterCreate": "Create the project to add its repositories.",
+        "errorRepos": "Could not load the repositories:",
+        "errorAccounts": "The GitHub accounts could not be loaded:"
       },
       "es": {
         "titleNew": "Nuevo proyecto",
@@ -161,17 +456,20 @@
         "update": "Actualizar",
         "saved": "Proyecto guardado",
         "errorNameRequired": "El nombre es obligatorio",
-        "errorGeneric": "No se ha podido guardar el proyecto:"
+        "errorGeneric": "No se ha podido guardar el proyecto:",
+        "reposAfterCreate": "Crea el proyecto para añadir sus repositorios.",
+        "errorRepos": "No se han podido cargar los repositorios:",
+        "errorAccounts": "No se han podido cargar las cuentas de GitHub:"
       }
     }
   },
   "projectRepoList": {
     "languages": {
       "en": {
-        "empty": "No linked repositories"
+        "empty": "This project has no repositories yet"
       },
       "es": {
-        "empty": "No hay repositorios asociados"
+        "empty": "Este proyecto aún no tiene repositorios"
       }
     }
   },
@@ -179,27 +477,33 @@
     "languages": {
       "en": {
         "path": "Local path",
-        "unlink": "Unlink"
+        "account": "GitHub account",
+        "accountAuto": "Automatic (organization rule or default account)",
+        "noAccounts": "Add accounts in Settings > Accounts."
       },
       "es": {
         "path": "Ruta local",
-        "unlink": "Desasociar"
+        "account": "Cuenta de GitHub",
+        "accountAuto": "Automática (regla de organización o cuenta por defecto)",
+        "noAccounts": "Añade cuentas en Ajustes > Cuentas."
       }
     }
   },
-  "repoPicker": {
+  "detectAccountButton": {
     "languages": {
       "en": {
-        "label": "Link an existing repository",
-        "placeholder": "Select a repository",
-        "link": "Link",
-        "none": "No other repositories available"
+        "detect": "Detect",
+        "detecting": "Detecting…",
+        "found": "Found an account with access to the repository.",
+        "none": "No account has access to this repository.",
+        "error": "Could not detect the account:"
       },
       "es": {
-        "label": "Asociar un repositorio existente",
-        "placeholder": "Selecciona un repositorio",
-        "link": "Asociar",
-        "none": "No hay más repositorios disponibles"
+        "detect": "Detectar",
+        "detecting": "Detectando…",
+        "found": "Encontrada una cuenta con acceso al repositorio.",
+        "none": "Ninguna cuenta tiene acceso a este repositorio.",
+        "error": "No se ha podido detectar la cuenta:"
       }
     }
   },
@@ -284,23 +588,69 @@
   "mainView": {
     "languages": {
       "en": {
-        "resizeColumns": "Resize the ToDo column"
+        "resizeColumns": "Resize the ToDo column",
+        "resizeExplorer": "Resize the file explorer",
+        "moveError": "Could not move the item:",
+        "moveOtherProject": "An item can only be moved inside its project",
+        "moveOtherRepo": "A task that comes from a GitHub issue can only be moved to a macro of its repository"
       },
       "es": {
-        "resizeColumns": "Cambiar el ancho de la columna ToDo"
+        "resizeColumns": "Cambiar el ancho de la columna ToDo",
+        "resizeExplorer": "Cambiar el ancho del explorador de archivos",
+        "moveError": "No se ha podido mover el elemento:",
+        "moveOtherProject": "Un elemento solo se puede mover dentro de su proyecto",
+        "moveOtherRepo": "Una tarea que viene de un issue de GitHub solo se puede mover a una macro de su repositorio"
+      }
+    }
+  },
+  "minion": {
+    "languages": {
+      "en": {
+        "resizeTerminal": "Resize the terminal"
+      },
+      "es": {
+        "resizeTerminal": "Cambiar el alto de la terminal"
+      }
+    }
+  },
+  "minionTabs": {
+    "languages": {
+      "en": {
+        "label": "Item tabs",
+        "notes": "Notes"
+      },
+      "es": {
+        "label": "Pestañas del ítem",
+        "notes": "Notas"
+      }
+    }
+  },
+  "notesEditor": {
+    "languages": {
+      "en": {
+        "label": "Notes",
+        "placeholder": "Write your notes here (Markdown)",
+        "loading": "Loading notes…",
+        "loadError": "Could not open the notes file",
+        "saveError": "Could not save the notes"
+      },
+      "es": {
+        "label": "Notas",
+        "placeholder": "Escribe aquí tus notas (Markdown)",
+        "loading": "Cargando notas…",
+        "loadError": "No se ha podido abrir el fichero de notas",
+        "saveError": "No se han podido guardar las notas"
       }
     }
   },
   "todo": {
     "languages": {
       "en": {
-        "title": "ToDo",
         "loading": "Loading…",
         "empty": "This project has no epics, macros or tasks yet",
         "loadError": "Could not load the items:"
       },
       "es": {
-        "title": "ToDo",
         "loading": "Cargando…",
         "empty": "Este proyecto aún no tiene épicas, macros ni tareas",
         "loadError": "No se han podido cargar los ítems:"
@@ -330,6 +680,200 @@
         "epic": "Épica",
         "macro": "Macro",
         "task": "Tarea"
+      }
+    }
+  },
+  "fileExplorer": {
+    "languages": {
+      "en": {
+        "title": "Files",
+        "noSelection": "Select an epic, macro or task to see the files of its repository.",
+        "noRepo": "The selected item has no repository.",
+        "noPath": "The repository of the selected item has no local folder."
+      },
+      "es": {
+        "title": "Archivos",
+        "noSelection": "Selecciona una épica, macro o tarea para ver los archivos de su repositorio.",
+        "noRepo": "El ítem seleccionado no tiene repositorio.",
+        "noPath": "El repositorio del ítem seleccionado no tiene carpeta local."
+      }
+    }
+  },
+  "explorerTree": {
+    "languages": {
+      "en": {
+        "empty": "Empty folder",
+        "loadError": "Could not read the folder:"
+      },
+      "es": {
+        "empty": "Carpeta vacía",
+        "loadError": "No se ha podido leer la carpeta:"
+      }
+    }
+  },
+  "todoToolbar": {
+    "languages": {
+      "en": {
+        "title": "ToDo",
+        "actions": "Add items"
+      },
+      "es": {
+        "title": "ToDo",
+        "actions": "Agregar ítems"
+      }
+    }
+  },
+  "addItemButton": {
+    "languages": {
+      "en": {
+        "epic": "Add epic",
+        "macro": "Add macro",
+        "task": "Add task"
+      },
+      "es": {
+        "epic": "Agregar épica",
+        "macro": "Agregar macro",
+        "task": "Agregar tarea"
+      }
+    }
+  },
+  "locationBreadcrumb": {
+    "languages": {
+      "en": {
+        "label": "Current location"
+      },
+      "es": {
+        "label": "Ubicación actual"
+      }
+    }
+  },
+  "itemDialog": {
+    "languages": {
+      "en": {
+        "createEpic": "New epic",
+        "createMacro": "New macro",
+        "createTask": "New task",
+        "editEpic": "Edit epic",
+        "editMacro": "Edit macro",
+        "editTask": "Edit task",
+        "loading": "Loading…",
+        "loadError": "Could not load the data:"
+      },
+      "es": {
+        "createEpic": "Nueva épica",
+        "createMacro": "Nueva macro",
+        "createTask": "Nueva tarea",
+        "editEpic": "Editar épica",
+        "editMacro": "Editar macro",
+        "editTask": "Editar tarea",
+        "loading": "Cargando…",
+        "loadError": "No se han podido cargar los datos:"
+      }
+    }
+  },
+  "itemForm": {
+    "languages": {
+      "en": {
+        "name": "Name",
+        "slug": "Slug",
+        "slugHint": "Generated from the name. You can edit it.",
+        "status": "Status",
+        "deadline": "Deadline",
+        "repo": "Repository",
+        "branch": "Branch",
+        "issue": "Issue",
+        "issueHint": "Free text, e.g. #123.",
+        "taskInherits": "Tasks use the repository and branch of their macro.",
+        "create": "Create",
+        "update": "Update",
+        "cancel": "Cancel",
+        "errorNameRequired": "The name is required",
+        "errorBranchRequiresRepo": "A macro with a branch needs a repository",
+        "errorGeneric": "Could not save:",
+        "errorRepoNotInProject": "The repository does not belong to this project",
+        "errorMoveOtherProject": "The epic belongs to another project"
+      },
+      "es": {
+        "name": "Nombre",
+        "slug": "Slug",
+        "slugHint": "Se genera a partir del nombre. Puedes editarlo.",
+        "status": "Estado",
+        "deadline": "Fecha límite",
+        "repo": "Repositorio",
+        "branch": "Rama",
+        "issue": "Issue",
+        "issueHint": "Texto libre, p. ej. #123.",
+        "taskInherits": "Las tareas usan el repositorio y la rama de su macro.",
+        "create": "Crear",
+        "update": "Actualizar",
+        "cancel": "Cancelar",
+        "errorNameRequired": "El nombre es obligatorio",
+        "errorBranchRequiresRepo": "Una macro con rama necesita un repositorio",
+        "errorGeneric": "No se ha podido guardar:",
+        "errorRepoNotInProject": "El repositorio no pertenece a este proyecto",
+        "errorMoveOtherProject": "La épica pertenece a otro proyecto"
+      }
+    }
+  },
+  "macroEpicField": {
+    "languages": {
+      "en": {
+        "label": "Epic",
+        "none": "No epic",
+        "create": "Create epic"
+      },
+      "es": {
+        "label": "Épica",
+        "none": "Sin épica",
+        "create": "Crear épica"
+      }
+    }
+  },
+  "repoSelect": {
+    "languages": {
+      "en": {
+        "none": "No repository",
+        "noRepos": "The project has no repositories. Add them in Settings > Projects."
+      },
+      "es": {
+        "none": "Sin repositorio",
+        "noRepos": "El proyecto no tiene repositorios. Añádelos en Ajustes > Proyectos."
+      }
+    }
+  },
+  "branchSelect": {
+    "languages": {
+      "en": {
+        "none": "No branch",
+        "remoteOnly": "remote",
+        "loading": "Loading branches…",
+        "noRepo": "Choose a repository first",
+        "noPath": "The repository has no local folder",
+        "loadError": "Could not list the branches:"
+      },
+      "es": {
+        "none": "Sin rama",
+        "remoteOnly": "remota",
+        "loading": "Cargando ramas…",
+        "noRepo": "Elige antes un repositorio",
+        "noPath": "El repositorio no tiene carpeta local",
+        "loadError": "No se han podido listar las ramas:"
+      }
+    }
+  },
+  "statusChangeConfirm": {
+    "languages": {
+      "en": {
+        "message": "Every lower item will also change to",
+        "question": "Do you want to continue?",
+        "confirm": "Change status",
+        "cancel": "Back"
+      },
+      "es": {
+        "message": "Todos los ítems inferiores cambiarán también a",
+        "question": "¿Quieres continuar?",
+        "confirm": "Cambiar estado",
+        "cancel": "Volver"
       }
     }
   }

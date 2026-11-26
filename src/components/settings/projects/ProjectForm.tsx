@@ -1,21 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "~/components/form/Button";
 import { DateField } from "~/components/form/DateField";
 import { FormMessage } from "~/components/form/FormMessage";
+import { StatusSelect } from "~/components/form/StatusSelect";
 import { TextField } from "~/components/form/TextField";
 import { useTranslation } from "~/i18n";
+import { listGithubAccounts, setRepoGithubAccount } from "~/lib/api/githubAccounts";
+import type { GithubAccount } from "~/lib/api/githubAccounts";
 import { createProject, updateProject } from "~/lib/api/projects";
 import type { ProjectDetail, ProjectInput } from "~/lib/api/projects";
-import { updateRepoPath } from "~/lib/api/repos";
+import { listRepos, updateRepoPath } from "~/lib/api/repos";
 import type { Repo } from "~/lib/api/repos";
 import { DEFAULT_STATUS_NAME } from "~/lib/api/statuses";
 import type { Status } from "~/lib/api/statuses";
 import { fromDateInput, slugify, toDateInput } from "~/lib/format";
 import { NewRepoForm } from "./NewRepoForm";
 import { ProjectRepoList } from "./ProjectRepoList";
-import { RepoPicker } from "./RepoPicker";
-import { StatusSelect } from "./StatusSelect";
 
 type Message = { kind: "success" | "error"; text: string };
 
@@ -23,19 +24,21 @@ type Message = { kind: "success" | "error"; text: string };
  * Create / edit form of a project. Empty (`project` null) it shows "Create";
  * filled from the catalog it shows "Update".
  * The parent remounts it (via `key`) to load another project or reset it.
+ *
+ * Repositories belong to the project: only its own are listed, and "Add repository"
+ * creates one already in the project. So a new project must be created before adding them.
  */
 export function ProjectForm({
   project,
   statuses,
-  repos,
   onSaved,
-  onRepoCreated,
+  onReposChanged,
 }: {
   project: ProjectDetail | null;
   statuses: Status[];
-  repos: Repo[];
   onSaved: (project: ProjectDetail) => void;
-  onRepoCreated: (repo: Repo) => void;
+  /** A repo was added to the project (the catalog shows how many it has). */
+  onReposChanged: () => void;
 }) {
   const t = useTranslation("projectForm");
   const defaultStatusId = statuses.find((s) => s.name === DEFAULT_STATUS_NAME)?.id ?? statuses[0]?.id ?? null;
@@ -47,19 +50,48 @@ export function ProjectForm({
   const [slugEdited, setSlugEdited] = useState(project !== null);
   const [statusId, setStatusId] = useState<number | null>(project?.status_id ?? null);
   const [deadline, setDeadline] = useState(toDateInput(project?.deadline ?? null));
-  const [repoIds, setRepoIds] = useState<number[]>(project?.repo_ids ?? []);
+  const [repos, setRepos] = useState<Repo[]>([]);
   // Local paths edited in the form, by repo id. Saved on the repo itself.
   const [paths, setPaths] = useState<Record<number, string>>({});
+  // GitHub account chosen in the form, by repo id. Saved on the repo itself.
+  const [accountIds, setAccountIds] = useState<Record<number, number | null>>({});
+  const [accounts, setAccounts] = useState<GithubAccount[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
-  const linkedRepos = repoIds
-    .map((id) => repos.find((repo) => repo.id === id))
-    .filter((repo): repo is Repo => repo !== undefined);
-  const availableRepos = repos.filter((repo) => !repoIds.includes(repo.id));
   const pathOf = (repo: Repo) => paths[repo.id] ?? repo.path ?? "";
+  const accountOf = (repo: Repo) => (repo.id in accountIds ? (accountIds[repo.id] ?? null) : repo.github_account_id);
   // With epics or macros, the project status only changes through propagation.
   const statusLocked = project?.has_children ?? false;
+
+  useEffect(() => {
+    if (projectId === null) return;
+    let cancelled = false;
+    listRepos(projectId)
+      .then((list) => {
+        if (!cancelled) setRepos(list);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setMessage({ kind: "error", text: `${t("errorRepos")} ${String(reason)}` });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listGithubAccounts()
+      .then((list) => {
+        if (!cancelled) setAccounts(list);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setMessage({ kind: "error", text: `${t("errorAccounts")} ${String(reason)}` });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
 
   function changeName(value: string) {
     setName(value);
@@ -71,13 +103,11 @@ export function ProjectForm({
     setSlugEdited(value !== "");
   }
 
-  function linkRepo(repoId: number) {
-    setRepoIds((ids) => (ids.includes(repoId) ? ids : [...ids, repoId]));
-  }
-
   function repoCreated(repo: Repo) {
-    onRepoCreated(repo);
-    linkRepo(repo.id);
+    setRepos((current) =>
+      [...current, repo].sort((a, b) => a.url.localeCompare(b.url, undefined, { sensitivity: "base" })),
+    );
+    onReposChanged();
   }
 
   function errorText(code: string): string {
@@ -90,18 +120,24 @@ export function ProjectForm({
     setBusy(true);
     setMessage(null);
     try {
-      // Paths first: they belong to the repos, not to the project.
-      for (const repo of linkedRepos) {
+      // Paths and accounts first: they belong to the repos, not to the project.
+      const savedRepos: Repo[] = [];
+      for (const repo of repos) {
         const path = pathOf(repo).trim();
         if (path !== (repo.path ?? "")) await updateRepoPath(repo.id, path);
+        const accountId = accountOf(repo);
+        if (accountId !== repo.github_account_id) await setRepoGithubAccount(repo.id, accountId);
+        savedRepos.push({ ...repo, path: path || null, github_account_id: accountId });
       }
+      setRepos(savedRepos);
+      setPaths({});
+      setAccountIds({});
 
       const input: ProjectInput = {
         name,
         slug,
         status_id: statusId ?? defaultStatusId,
         deadline: fromDateInput(deadline),
-        repo_ids: repoIds,
       };
       const saved = projectId === null ? await createProject(input) : await updateProject(projectId, input);
 
@@ -136,14 +172,21 @@ export function ProjectForm({
       </div>
 
       <h3 className="project-form__section">{t("repos")}</h3>
-      <ProjectRepoList
-        repos={linkedRepos}
-        pathOf={pathOf}
-        onPathChange={(repoId, path) => setPaths((current) => ({ ...current, [repoId]: path }))}
-        onUnlink={(repoId) => setRepoIds((ids) => ids.filter((id) => id !== repoId))}
-      />
-      <RepoPicker repos={availableRepos} onLink={linkRepo} />
-      <NewRepoForm onCreated={repoCreated} />
+      {projectId === null ? (
+        <p className="project-form__note">{t("reposAfterCreate")}</p>
+      ) : (
+        <>
+          <ProjectRepoList
+            repos={repos}
+            pathOf={pathOf}
+            onPathChange={(repoId, path) => setPaths((current) => ({ ...current, [repoId]: path }))}
+            accounts={accounts}
+            accountOf={accountOf}
+            onAccountChange={(repoId, accountId) => setAccountIds((current) => ({ ...current, [repoId]: accountId }))}
+          />
+          <NewRepoForm projectId={projectId} onCreated={repoCreated} />
+        </>
+      )}
 
       <div className="form-actions">
         <Button

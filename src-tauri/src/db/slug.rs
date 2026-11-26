@@ -7,7 +7,6 @@ use rusqlite::Connection;
 
 /// Tables that have a `slug` column. Using an enum avoids building SQL from free text.
 #[derive(Clone, Copy)]
-#[allow(dead_code)]
 pub enum SlugTable {
     Projects,
     Epics,
@@ -81,7 +80,6 @@ mod tests {
             slug: String::new(),
             status_id: None,
             deadline: None,
-            repo_ids: Vec::new(),
         }
     }
 

@@ -1,0 +1,176 @@
+//! GitHub synchronization. Each repo is read with `gh` outside the database lock (it
+//! goes to the network) and then applied in one transaction (`db::github_sync`).
+//!
+//! Runs at startup, every `github.sync_interval_minutes` (`settings.json`, 0 = only at
+//! startup) and on demand from the GitHub icon of a project in the sidebar. Only one
+//! synchronization runs at a time; the others wait.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
+
+use rusqlite::Connection;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::commands::Database;
+use crate::db::github_accounts;
+use crate::db::github_sync::{self, RepoSnapshot};
+use crate::github::{self, RepoName};
+use crate::settings::Settings;
+
+/// Event sent before a synchronization starts.
+pub const STARTED_EVENT: &str = "github-sync-started";
+/// Event sent when a synchronization ends, with its result.
+pub const FINISHED_EVENT: &str = "github-sync-finished";
+
+#[derive(Default)]
+pub struct GithubSync {
+    running: Mutex<()>,
+}
+
+/// Payload of both events. `project_ids`: projects with GitHub repos in this run.
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncEvent {
+    pub project_ids: Vec<i64>,
+    /// Only in `FINISHED_EVENT`: projects whose sync failed, with the error.
+    pub errors: Vec<SyncError>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncError {
+    pub project_id: i64,
+    pub message: String,
+}
+
+/// A repo to synchronize.
+struct RepoTarget {
+    id: i64,
+    project_id: i64,
+    name: RepoName,
+    /// Login of the account that synchronizes it (`db::github_accounts::resolve`).
+    /// `None`: no account, the repo is not synchronized.
+    login: Option<String>,
+}
+
+/// Synchronizes the GitHub repos of one project, or of all of them (`None`).
+/// Returns the errors joined by lines, if any repo failed.
+pub fn sync(app: &AppHandle, project_id: Option<i64>) -> Result<(), String> {
+    let state = app.state::<GithubSync>();
+    // A poisoned lock only means a panic in another sync; nothing to recover.
+    let _running = state.running.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let db = app.state::<Database>();
+
+    let targets = {
+        let conn = lock(&db)?;
+        github_repos(&conn, project_id).map_err(|e| e.to_string())?
+    };
+    let mut project_ids: Vec<i64> = targets.iter().map(|t| t.project_id).collect();
+    project_ids.dedup();
+    if project_ids.is_empty() {
+        return Ok(());
+    }
+    let _ = app.emit(STARTED_EVENT, SyncEvent { project_ids: project_ids.clone(), errors: Vec::new() });
+
+    let mut errors: Vec<SyncError> = Vec::new();
+    // Token of each account, asked to gh once per run.
+    let mut tokens: HashMap<String, Result<String, String>> = HashMap::new();
+    for target in &targets {
+        let repo = format!("{}/{}", target.name.owner, target.name.name);
+        let Some(login) = &target.login else {
+            // Not synchronized; the GitHub icon of the project tells why.
+            errors.push(SyncError { project_id: target.project_id, message: format!("{repo}: {}", github::ERROR_NO_ACCOUNT) });
+            continue;
+        };
+        let token = tokens.entry(login.to_ascii_lowercase()).or_insert_with(|| github::account_token(login));
+        let result = match token {
+            Ok(token) => sync_repo(&db, target, token),
+            Err(error) => Err(error.clone()),
+        };
+        if let Err(message) = result {
+            let message = format!("{repo} ({login}): {message}");
+            errors.push(SyncError { project_id: target.project_id, message });
+            if errors.last().is_some_and(|e| e.message.ends_with(github::ERROR_GH_NOT_FOUND)) {
+                // Without gh no other repo can be read either.
+                break;
+            }
+        }
+    }
+
+    let result = match errors.is_empty() {
+        true => Ok(()),
+        false => Err(errors.iter().map(|e| e.message.as_str()).collect::<Vec<_>>().join("\n")),
+    };
+    let _ = app.emit(FINISHED_EVENT, SyncEvent { project_ids, errors });
+    result
+}
+
+/// Synchronizes at startup and then periodically, in a background thread.
+pub fn start_background(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        if let Err(error) = sync(&app, None) {
+            eprintln!("GitHub sync failed: {error}");
+        }
+        let minutes = app.state::<Settings>().get().github.sync_interval_minutes;
+        if minutes == 0 {
+            return;
+        }
+        std::thread::sleep(Duration::from_secs(u64::from(minutes) * 60));
+    });
+}
+
+fn sync_repo(db: &Database, target: &RepoTarget, token: &str) -> Result<(), String> {
+    let repo = &target.name;
+    let tracked = {
+        let conn = lock(db)?;
+        github_sync::tracked(&conn, target.id).map_err(|e| e.to_string())?
+    };
+
+    let branches = github::work_branches(token, repo)?;
+    let open_issues = github::open_issues(token, repo)?;
+    let open_numbers: HashSet<i64> = open_issues.iter().map(|issue| issue.number).collect();
+    let ended: Vec<i64> = tracked.open_issues.iter().copied().filter(|n| !open_numbers.contains(n)).collect();
+    let ended_issues = github::ended_issues(token, repo, &ended)?;
+    let mut merged_branches = HashSet::new();
+    for branch in tracked.open_branches.iter().filter(|b| !branches.contains(*b)) {
+        if github::branch_merged(token, repo, branch)? {
+            merged_branches.insert(branch.clone());
+        }
+    }
+
+    let snapshot = RepoSnapshot {
+        repo_id: target.id,
+        branches,
+        open_issues,
+        ended_issues,
+        merged_branches,
+    };
+    let conn = lock(db)?;
+    github_sync::apply(&conn, &snapshot).map_err(|e| e.to_string())
+}
+
+/// Repos with a github.com URL, of one project or of all, grouped by project, with the
+/// account of each one.
+fn github_repos(conn: &Connection, project_id: Option<i64>) -> rusqlite::Result<Vec<RepoTarget>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, project_id, url FROM repos
+         WHERE ?1 IS NULL OR project_id = ?1
+         ORDER BY project_id, id",
+    )?;
+    let rows = stmt.query_map([project_id], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?))
+    })?;
+    let mut targets = Vec::new();
+    for row in rows {
+        let (id, project_id, url) = row?;
+        if let Some(name) = github::parse_repo_url(&url) {
+            let login = github_accounts::resolve(conn, id, &name.owner)?.map(|account| account.login);
+            targets.push(RepoTarget { id, project_id, name, login });
+        }
+    }
+    Ok(targets)
+}
+
+fn lock(db: &Database) -> Result<MutexGuard<'_, Connection>, String> {
+    db.0.lock().map_err(|e| e.to_string())
+}

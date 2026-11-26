@@ -74,7 +74,7 @@
 
   /* ---------- Custom title bar (VS Code style) ---------- */
   .title-bar {
-    @apply flex h-[30px] w-full shrink-0 select-none items-center;
+    @apply relative flex h-[30px] w-full shrink-0 select-none items-center;
     background-color: var(--theme-color-titlebar-bg);
     border-bottom: 1px solid var(--theme-color-titlebar-border);
   }
@@ -85,6 +85,70 @@
 
   .title-bar__drag {
     @apply h-full min-w-0 flex-1;
+  }
+
+  /* Current location, centered in the bar. */
+  .location-breadcrumb {
+    @apply absolute top-0 left-1/2 flex h-full max-w-[50%] -translate-x-1/2 items-center;
+  }
+
+  .location-breadcrumb__list {
+    @apply m-0 flex min-w-0 list-none items-center p-0;
+  }
+
+  .location-breadcrumb__item {
+    @apply flex min-w-0 items-center;
+  }
+
+  .location-breadcrumb__item + .location-breadcrumb__item::before {
+    @apply px-0.5;
+    content: "/";
+    color: var(--theme-color-text-muted);
+  }
+
+  .location-breadcrumb__segment {
+    @apply flex h-[22px] min-w-0 cursor-default items-center gap-1 rounded border-0 bg-transparent px-1.5 outline-none;
+    color: var(--theme-color-text-muted);
+    font: inherit;
+    font-size: var(--theme-font-size-small);
+  }
+
+  .location-breadcrumb__segment:hover,
+  .location-breadcrumb__segment:focus-visible {
+    background-color: var(--theme-color-titlebar-button-hover-bg);
+    color: var(--theme-color-titlebar-button-text);
+  }
+
+  .location-breadcrumb__segment[aria-current] {
+    color: var(--theme-color-titlebar-button-text);
+    font-weight: var(--theme-font-weight-bold);
+  }
+
+  .location-breadcrumb__segment .icon {
+    @apply h-3.5 w-3.5;
+  }
+
+  .location-breadcrumb__name {
+    @apply truncate;
+  }
+
+  /* Show/hide the side columns of the project view. */
+  .layout-controls {
+    @apply flex h-full shrink-0 items-center gap-0.5 px-1;
+  }
+
+  .title-bar-button {
+    @apply flex h-[22px] w-[26px] cursor-default items-center justify-center rounded border-0 bg-transparent p-0 outline-none;
+    color: var(--theme-color-titlebar-button-text);
+  }
+
+  .title-bar-button:hover,
+  .title-bar-button:focus-visible {
+    background-color: var(--theme-color-titlebar-button-hover-bg);
+  }
+
+  .title-bar-button .icon {
+    @apply h-4 w-4;
   }
 
   .window-controls {
@@ -113,7 +177,7 @@
 
   /* Width comes from settings.json (inline style); the border is the ResizeHandle. */
   .sidebar {
-    @apply m-0 flex h-full shrink-0 flex-col p-0 pt-2;
+    @apply m-0 flex h-full shrink-0 flex-col p-0;
     background-color: var(--theme-color-sidebar-bg);
   }
 
@@ -188,8 +252,47 @@
     @apply cursor-default;
   }
 
+  .menu-item__label {
+    @apply m-0 truncate p-0;
+  }
+
+  /* Second line of a sidebar project. Keeps its height even without icons. */
+  .project-menu-item__info {
+    @apply m-0 flex min-h-4 items-center justify-start p-0;
+  }
+
+  .github-icon {
+    @apply h-4 w-4 shrink-0;
+    color: currentColor;
+  }
+
+  /* Icon-only button: no box of its own, the icon in the color of the text. */
+  .github-sync-button {
+    @apply m-0 flex cursor-pointer items-center border-0 bg-transparent p-0;
+    color: inherit;
+  }
+
+  .github-sync-button:focus-visible {
+    box-shadow: 0 0 0 1px var(--theme-color-input-focus-border);
+  }
+
+  .github-sync-button--running {
+    @apply cursor-default;
+    animation: github-sync-pulse 1s ease-in-out infinite alternate;
+  }
+
+  .github-sync-button--error {
+    color: var(--theme-color-danger);
+  }
+
+  @keyframes github-sync-pulse {
+    to {
+      opacity: 0.35;
+    }
+  }
+
   .project-menu {
-    @apply mt-2 flex min-h-0 flex-1 flex-col;
+    @apply m-0 flex min-h-0 flex-1 flex-col p-0;
   }
 
   .project-menu__title {
@@ -209,12 +312,100 @@
     font-size: var(--theme-font-size-small);
   }
 
+  /* Running terminals, below the projects: at most 40% of the sidebar, then it scrolls. */
+  .terminal-menu {
+    @apply m-0 flex max-h-[40%] shrink-0 flex-col p-0;
+  }
+
+  .terminal-menu__header {
+    @apply flex shrink-0 items-center justify-between gap-1 pt-2 pr-3 pb-1 pl-5;
+  }
+
+  .terminal-menu__title {
+    @apply flex min-w-0 items-center gap-1.5 uppercase tracking-wide;
+    color: var(--theme-color-text-muted);
+    font-size: var(--theme-font-size-small);
+    font-weight: var(--theme-font-weight-bold);
+  }
+
+  .terminal-menu__title .icon {
+    @apply h-4 w-4;
+  }
+
+  .terminal-menu__title-text {
+    @apply truncate;
+  }
+
+  .terminal-menu__add {
+    @apply flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 outline-none;
+    color: var(--theme-color-menu-item-text);
+  }
+
+  .terminal-menu__add:hover:not(:disabled) {
+    background-color: var(--theme-color-menu-item-hover-bg);
+  }
+
+  .terminal-menu__add:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--theme-color-input-focus-border);
+  }
+
+  .terminal-menu__add:disabled {
+    @apply cursor-default opacity-35;
+  }
+
+  .terminal-menu__add .icon {
+    @apply h-4 w-4;
+  }
+
+  .terminal-menu__error {
+    @apply m-0 truncate px-5 pb-1;
+    color: var(--theme-color-danger);
+    font-size: var(--theme-font-size-small);
+  }
+
+  .terminal-menu__list {
+    @apply m-0 min-h-0 list-none overflow-x-hidden overflow-y-auto p-0;
+  }
+
+  .terminal-menu-item__info {
+    @apply m-0 flex min-h-4 items-center justify-start p-0;
+  }
+
+  .terminal-menu-item__branch {
+    @apply m-0 min-w-0 truncate p-0;
+  }
+
+  .claude-state-icon {
+    @apply m-0 flex h-4 w-4 shrink-0 items-center justify-center p-0;
+    color: currentColor;
+  }
+
+  .claude-state-icon__svg {
+    @apply h-4 w-4;
+  }
+
+  .claude-state-icon--working .claude-state-icon__svg {
+    animation: claude-state-spin 1.2s linear infinite;
+  }
+
+  @keyframes claude-state-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .terminal-menu__empty {
+    @apply truncate px-5 py-1.5;
+    color: var(--theme-color-text-muted);
+    font-size: var(--theme-font-size-small);
+  }
+
   .sidebar__footer {
-    @apply shrink-0 py-2;
+    @apply m-0 shrink-0 p-0;
     border-top: 1px solid var(--theme-color-sidebar-border);
   }
 
-  /* ---------- Project view: ToDo (left) + minion (right) ---------- */
+  /* ---------- Project view: ToDo (left) + minion (center) + file explorer (right) ---------- */
   .main-view {
     @apply flex h-full min-h-0;
   }
@@ -227,22 +418,126 @@
     @apply h-full shrink-0 overflow-y-auto;
   }
 
+  .main-view__todo[hidden],
+  .main-view__explorer[hidden] {
+    @apply hidden;
+  }
+
   .main-view__minion {
     @apply h-full min-w-0 flex-1;
   }
 
+  .main-view__explorer {
+    @apply h-full shrink-0 overflow-auto;
+  }
+
+  /* ---------- Minion (center column): tabs + notes on top, terminal below ---------- */
   .minion {
-    @apply h-full;
+    @apply flex h-full min-h-0 flex-col;
+  }
+
+  .minion__top {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+
+  .minion__terminals {
+    @apply min-h-0 shrink-0 overflow-hidden;
+    background-color: var(--theme-color-terminal-bg);
+  }
+
+  .minion__terminals[hidden],
+  .terminal-view[hidden] {
+    display: none;
+  }
+
+  .minion-tabs {
+    @apply flex shrink-0 items-center gap-2;
+    border-bottom: 1px solid var(--theme-color-table-border);
+  }
+
+  .minion-tabs__list {
+    @apply flex items-end;
+  }
+
+  .minion-tab {
+    @apply m-0 cursor-pointer border-0 bg-transparent px-3 py-1.5 outline-none;
+    border-bottom: 2px solid transparent;
+    color: var(--theme-color-text-muted);
+    font: inherit;
+  }
+
+  .minion-tab--active {
+    border-bottom-color: var(--theme-color-accent);
+    color: var(--theme-color-text);
+  }
+
+  .minion-tab:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--theme-color-input-focus-border);
+  }
+
+  .notes-editor {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+
+  .notes-editor__message {
+    @apply m-0;
+    color: var(--theme-color-text-muted);
+  }
+
+  .notes-editor__message--error {
+    color: var(--theme-color-danger);
+  }
+
+  .notes-editor__text {
+    @apply m-0 min-h-0 w-full flex-1 resize-none border-0 bg-transparent p-0 outline-none;
+    color: var(--theme-color-text);
+    font-family: var(--theme-font-family-mono);
+    font-size: var(--theme-font-size-base);
+  }
+
+  .terminal-view {
+    @apply h-full w-full;
   }
 
   .todo {
-    @apply p-4;
+    @apply m-0 p-0;
   }
 
-  .todo__title {
-    @apply m-0 mb-3;
+  /* Top bar of the ToDo: stays visible while the list scrolls. */
+  .todo-toolbar {
+    @apply sticky top-0 z-[1] m-0 flex h-10 items-center gap-2 p-0;
+    background-color: var(--theme-color-main-bg);
+  }
+
+  .todo-toolbar__title {
+    @apply m-0 min-w-0 flex-1 truncate;
     font-size: 1.15em;
     font-weight: var(--theme-font-weight-bold);
+  }
+
+  .todo-toolbar__actions {
+    @apply flex shrink-0 items-center gap-0.5;
+  }
+
+  .todo-toolbar__button {
+    @apply flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 outline-none;
+    color: var(--theme-color-text);
+  }
+
+  .todo-toolbar__button:hover:not(:disabled) {
+    background-color: var(--theme-color-table-row-hover-bg);
+  }
+
+  .todo-toolbar__button:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--theme-color-input-focus-border);
+  }
+
+  .todo-toolbar__button:disabled {
+    @apply cursor-default opacity-35;
+  }
+
+  .todo-toolbar__button .icon {
+    @apply h-[18px] w-[18px];
   }
 
   .todo__message {
@@ -256,15 +551,53 @@
 
   /* Every level is indented, including the top one. */
   .todo-list {
-    @apply m-0 list-none py-0 pr-0 pl-4;
+    @apply m-0 list-none p-0;
   }
 
   .todo-item__row {
-    @apply flex min-w-0 items-center gap-2 rounded-md px-1 py-1;
+    @apply flex min-w-0 cursor-pointer flex-col rounded-md px-1 py-1 outline-none;
+  }
+
+  /* Two lines per row: toggle, type and name; then the status on the right. */
+  .todo-item__line {
+    @apply m-0 flex min-w-0 items-center gap-2 p-0;
+  }
+
+  .todo-item__line--end {
+    @apply justify-end;
+  }
+
+  /* Indent by type, not by nesting: every item of a type is at the same level, with or
+     without parent, so the indent shows the scope at a glance. */
+  .todo-item--macro > .todo-item__row {
+    @apply ml-4;
+  }
+
+  .todo-item--task > .todo-item__row {
+    @apply ml-8;
   }
 
   .todo-item__row:hover {
     background-color: var(--theme-color-table-row-hover-bg);
+  }
+
+  .todo-item__row:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--theme-color-input-focus-border);
+  }
+
+  .todo-item__row--selected,
+  .todo-item__row--selected:hover {
+    background-color: var(--theme-color-table-row-selected-bg);
+  }
+
+  /* Drag and drop: macro being dragged and epic that would receive it. */
+  .todo-item__row--dragging {
+    @apply opacity-50;
+  }
+
+  .todo-item__row--drop-target,
+  .todo-item__row--drop-target:hover {
+    box-shadow: inset 0 0 0 2px var(--theme-color-accent);
   }
 
   .todo-item__toggle,
@@ -303,10 +636,88 @@
     font-weight: var(--theme-font-weight-bold);
   }
 
+  /* Repo on the left of the second line; the status stays on the right. */
+  .todo-item__repo {
+    @apply mr-auto min-w-0 truncate;
+    color: var(--theme-color-text-muted);
+    font-size: var(--theme-font-size-small);
+  }
+
   .todo-item__status {
     @apply shrink-0;
     color: var(--theme-color-text-muted);
     font-size: var(--theme-font-size-small);
+  }
+
+  /* ---------- File explorer (right column of the project view) ---------- */
+  .file-explorer {
+    @apply m-0 p-0;
+  }
+
+  .file-explorer__title {
+    @apply m-0 mb-3;
+    font-size: 1.15em;
+    font-weight: var(--theme-font-weight-bold);
+  }
+
+  .file-explorer__message {
+    @apply m-0;
+    color: var(--theme-color-text-muted);
+  }
+
+  .file-explorer__root {
+    @apply mb-1 truncate px-1 uppercase;
+    color: var(--theme-color-text-muted);
+    font-size: var(--theme-font-size-small);
+    font-weight: var(--theme-font-weight-bold);
+  }
+
+  /* Every nested level is indented. */
+  .explorer-tree {
+    @apply m-0 list-none p-0;
+  }
+
+  .explorer-tree .explorer-tree,
+  .explorer-tree .explorer-tree__message {
+    @apply pl-3;
+  }
+
+  .explorer-tree__message {
+    @apply m-0 px-1 py-0.5;
+    color: var(--theme-color-text-muted);
+    font-size: var(--theme-font-size-small);
+  }
+
+  .explorer-tree__message--error {
+    color: var(--theme-color-danger);
+  }
+
+  .explorer-entry__row {
+    @apply flex w-full min-w-0 cursor-pointer items-center gap-1 rounded border-0 bg-transparent px-1 py-0.5 text-left outline-none;
+    color: var(--theme-color-text);
+    font: inherit;
+  }
+
+  .explorer-entry__row:hover {
+    background-color: var(--theme-color-table-row-hover-bg);
+  }
+
+  .explorer-entry__row:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--theme-color-input-focus-border);
+  }
+
+  .explorer-entry__icons {
+    @apply flex shrink-0 items-center gap-0.5;
+    color: var(--theme-color-text-muted);
+  }
+
+  .explorer-entry__icons .icon,
+  .explorer-entry__chevron-spacer {
+    @apply h-4 w-4;
+  }
+
+  .explorer-entry__name {
+    @apply min-w-0 flex-1 truncate;
   }
 
   /* ---------- Settings view: menu (left) + selected setting (right) ---------- */
@@ -315,16 +726,18 @@
   }
 
   .settings-view__menu {
-    @apply h-full w-48 shrink-0 overflow-y-auto py-3;
+    @apply m-0 h-full w-48 shrink-0 overflow-y-auto p-0;
     border-right: 1px solid var(--theme-color-sidebar-border);
   }
 
+  /* Explicit exception to the zero-spacing rule: light margin around every setting. */
   .settings-view__panel {
-    @apply h-full min-w-0 flex-1 overflow-y-auto;
+    @apply m-4 min-h-0 min-w-0 flex-1 overflow-y-auto;
   }
 
+  /* Explicit exception to the zero-spacing rule: light top margin. */
   .settings-menu {
-    @apply m-0 list-none p-0;
+    @apply m-0 mt-2 list-none p-0;
   }
 
   .settings-menu__entry {
@@ -342,7 +755,7 @@
   }
 
   .settings-panel {
-    @apply flex max-w-4xl flex-col gap-8 p-6;
+    @apply m-0 flex max-w-4xl flex-col gap-8 p-0;
   }
 
   .settings-panel__title {
@@ -453,6 +866,68 @@
     background-color: var(--theme-color-button-bg);
   }
 
+  /* ---------- Popups ---------- */
+  .modal {
+    @apply m-auto w-[min(640px,calc(100vw-48px))] rounded-lg p-5;
+    background-color: var(--theme-color-dialog-bg);
+    border: 1px solid var(--theme-color-dialog-border);
+    color: var(--theme-color-text);
+  }
+
+  .modal::backdrop {
+    background-color: var(--theme-color-dialog-backdrop);
+  }
+
+  .modal__title {
+    @apply m-0 mb-4;
+    font-size: 1.15em;
+    font-weight: var(--theme-font-weight-bold);
+  }
+
+  .modal__message {
+    @apply m-0;
+    color: var(--theme-color-text-muted);
+  }
+
+  .modal__message--error {
+    color: var(--theme-color-danger);
+  }
+
+  .macro-epic-field {
+    @apply mt-4 flex min-w-0 flex-col gap-1;
+  }
+
+  .macro-epic-field__value {
+    @apply flex min-w-0 items-center gap-3;
+  }
+
+  .macro-epic-field__name {
+    @apply truncate;
+  }
+
+  .macro-epic-field__none {
+    color: var(--theme-color-text-muted);
+  }
+
+  .item-form__note {
+    @apply m-0 mt-3;
+    color: var(--theme-color-text-muted);
+    font-size: var(--theme-font-size-small);
+  }
+
+  .status-change-confirm {
+    @apply mt-4 rounded-md p-3;
+    border: 1px solid var(--theme-color-input-focus-border);
+  }
+
+  .status-change-confirm__text {
+    @apply m-0;
+  }
+
+  .status-change-confirm .form-actions {
+    @apply mt-3;
+  }
+
   /* ---------- Forms ---------- */
   .form-grid {
     @apply grid grid-cols-2 gap-4;
@@ -475,6 +950,41 @@
 
   .form-field__error {
     color: var(--theme-color-danger);
+    font-size: var(--theme-font-size-small);
+  }
+
+  /* Checkbox drawn with Lucide icons (CheckboxField). */
+  .checkbox-field {
+    @apply m-0 flex cursor-pointer items-start gap-2 rounded-md border-0 bg-transparent p-0 text-left outline-none;
+    color: var(--theme-color-text);
+    font: inherit;
+  }
+
+  .checkbox-field:disabled {
+    @apply cursor-default opacity-50;
+  }
+
+  .checkbox-field:focus-visible {
+    box-shadow: 0 0 0 2px var(--theme-color-accent);
+  }
+
+  .checkbox-field__icon {
+    @apply size-[1.15em] shrink-0;
+    margin-top: 0.1em;
+    color: var(--theme-color-text-muted);
+  }
+
+  .checkbox-field--checked .checkbox-field__icon,
+  .checkbox-field:not(:disabled):hover .checkbox-field__icon {
+    color: var(--theme-color-accent);
+  }
+
+  .checkbox-field__text {
+    @apply flex min-w-0 flex-col gap-1;
+  }
+
+  .checkbox-field__hint {
+    color: var(--theme-color-text-muted);
     font-size: var(--theme-font-size-small);
   }
 
@@ -560,7 +1070,7 @@
   }
 
   .project-repo-list__empty,
-  .repo-picker__empty,
+  .project-form__note,
   .catalog__empty {
     @apply m-0;
     color: var(--theme-color-text-muted);
@@ -571,21 +1081,9 @@
     border: 1px solid var(--theme-color-table-border);
   }
 
-  .project-repo-item__header {
-    @apply flex items-center justify-between gap-2;
-  }
-
   .project-repo-item__url {
     @apply min-w-0 truncate;
     font-family: var(--theme-font-family-mono);
-  }
-
-  .repo-picker {
-    @apply mt-4 flex items-end gap-2;
-  }
-
-  .repo-picker .form-field {
-    @apply flex-1;
   }
 
   .new-repo-form {
@@ -602,6 +1100,143 @@
 
   .new-repo-form .form-actions {
     @apply mt-0;
+  }
+
+  .project-repo-item__account {
+    @apply m-0 grid items-start gap-2 p-0;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .detect-account-button {
+    @apply flex flex-col items-start gap-1;
+    /* Aligns the button with the select, under the label. */
+    margin-top: calc(var(--theme-font-size-small) * 1.5 + 0.25rem);
+  }
+
+  .detect-account-button__result {
+    max-width: 16rem;
+    font-size: var(--theme-font-size-small);
+  }
+
+  .detect-account-button__result--ok {
+    color: var(--theme-color-success);
+  }
+
+  .detect-account-button__result--error {
+    color: var(--theme-color-danger);
+  }
+
+  /* ---------- Accounts setting ---------- */
+  .accounts-settings {
+    @apply m-0 flex flex-col gap-3 p-0;
+  }
+
+  .accounts-settings .settings-panel__title {
+    @apply mb-1;
+  }
+
+  .accounts-settings__note {
+    @apply m-0;
+    color: var(--theme-color-text-muted);
+  }
+
+  .accounts-settings__section {
+    @apply m-0 mt-6;
+    font-size: 1em;
+    font-weight: var(--theme-font-weight-bold);
+  }
+
+  .github-account-list,
+  .owner-rule-list {
+    @apply m-0 flex list-none flex-col gap-3 p-0;
+  }
+
+  .github-account-item {
+    @apply flex items-start gap-3 rounded-md p-3;
+    border: 1px solid var(--theme-color-table-border);
+  }
+
+  .github-account-item--error {
+    border-color: var(--theme-color-danger);
+  }
+
+  .github-account-avatar {
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full;
+    background-color: var(--theme-color-table-header-bg);
+  }
+
+  .github-account-avatar__icon {
+    @apply h-5 w-5;
+    color: var(--theme-color-text-muted);
+  }
+
+  .github-account-item__text {
+    @apply m-0 flex min-w-0 flex-1 flex-col gap-1 p-0;
+  }
+
+  .github-account-item__label {
+    @apply m-0 flex items-center gap-2 p-0;
+    font-weight: var(--theme-font-weight-bold);
+  }
+
+  .github-account-item__badge {
+    @apply rounded-md px-1.5;
+    background-color: var(--theme-color-accent);
+    color: var(--theme-color-button-text);
+    font-size: var(--theme-font-size-small);
+  }
+
+  .github-account-item__login {
+    @apply m-0 truncate p-0;
+    color: var(--theme-color-text-muted);
+  }
+
+  .github-account-status,
+  .github-account-item__sync-error {
+    font-size: var(--theme-font-size-small);
+  }
+
+  .github-account-status--ok {
+    color: var(--theme-color-success);
+  }
+
+  .github-account-status--error,
+  .github-account-item__sync-error {
+    color: var(--theme-color-danger);
+  }
+
+  .github-account-item__actions {
+    @apply m-0 flex shrink-0 flex-wrap justify-end gap-2 p-0;
+  }
+
+  .new-github-account-form,
+  .new-owner-rule-form {
+    @apply m-0 flex flex-col gap-3 rounded-md p-3;
+    border: 1px solid var(--theme-color-table-border);
+  }
+
+  .new-github-account-form .form-actions,
+  .new-owner-rule-form .form-actions {
+    @apply mt-0;
+  }
+
+  .new-github-account-form__title,
+  .new-owner-rule-form__title {
+    @apply px-1;
+    color: var(--theme-color-text-muted);
+    font-size: var(--theme-font-size-small);
+    font-weight: var(--theme-font-weight-bold);
+  }
+
+  .owner-rule-item {
+    @apply grid items-end gap-3 rounded-md p-3;
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;
+    border: 1px solid var(--theme-color-table-border);
+  }
+
+  .owner-rule-item__owner {
+    @apply min-w-0 truncate py-1.5;
+    font-family: var(--theme-font-family-mono);
   }
 
   /* ---------- Catalog tables ---------- */

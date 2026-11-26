@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { AccountsSettings } from "./accounts/AccountsSettings";
+import { GeneralSettings } from "./general/GeneralSettings";
 import { ProjectSettings } from "./projects/ProjectSettings";
 import { ThemeSettings } from "./theme/ThemeSettings";
 import { SETTINGS, SettingsMenu } from "./SettingsMenu";
@@ -26,6 +28,8 @@ export function SettingsView() {
       <section className="settings-view__panel">
         {active === "theme" && <ThemeSettings key={resetKey} />}
         {active === "projects" && <ProjectSettings key={resetKey} />}
+        {active === "general" && <GeneralSettings key={resetKey} />}
+        {active === "accounts" && <AccountsSettings key={resetKey} />}
       </section>
     </div>
   );

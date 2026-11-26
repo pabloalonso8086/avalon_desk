@@ -1,6 +1,12 @@
 //! SQLite access: connection, migrations and per-entity repositories.
 
+pub mod item_edit;
+pub mod item_move;
+pub mod item_ref;
+pub mod github_accounts;
+pub mod github_sync;
 pub mod items;
+pub mod propagation;
 pub mod projects;
 pub mod repos;
 pub mod slug;
@@ -13,6 +19,9 @@ use std::path::Path;
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/001_initial_schema.sql"),
     include_str!("../../migrations/002_repos_path_epics_repo.sql"),
+    include_str!("../../migrations/003_repos_belong_to_project.sql"),
+    include_str!("../../migrations/004_github_sync.sql"),
+    include_str!("../../migrations/005_github_accounts.sql"),
 ];
 
 /// Opens (or creates) the database and applies pending migrations.

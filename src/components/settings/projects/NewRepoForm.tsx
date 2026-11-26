@@ -8,10 +8,10 @@ import { createRepo } from "~/lib/api/repos";
 import type { Repo } from "~/lib/api/repos";
 
 /**
- * Creates a new repository. It is saved in the `repos` table right away and then
- * linked to the project in the form (the link is saved with the project).
+ * Adds a new repository to the project. It is saved right away, already in the project:
+ * a repository cannot exist without project.
  */
-export function NewRepoForm({ onCreated }: { onCreated: (repo: Repo) => void }) {
+export function NewRepoForm({ projectId, onCreated }: { projectId: number; onCreated: (repo: Repo) => void }) {
   const t = useTranslation("newRepoForm");
   const [url, setUrl] = useState("");
   const [path, setPath] = useState("");
@@ -28,7 +28,7 @@ export function NewRepoForm({ onCreated }: { onCreated: (repo: Repo) => void }) 
     setBusy(true);
     setError(null);
     try {
-      const repo = await createRepo(url, path);
+      const repo = await createRepo(projectId, url, path);
       setUrl("");
       setPath("");
       onCreated(repo);

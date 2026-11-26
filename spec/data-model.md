@@ -4,6 +4,10 @@ Fuente: `initial_prompt.md`. Implementación actual: `src-tauri/migrations/`.
 
 > Las marcas **[P-n]** señalan puntos pendientes de confirmar (ver el final del documento).
 
+## Fuente de verdad
+
+**GitHub es la fuente de verdad principal.** Lo que existe en GitHub (ramas e issues de los repositorios de cada proyecto) manda; la base de datos de Avalon lo **complementa** con lo que GitHub no tiene: estados propios, épicas, fechas límite, etiquetas y notas. La app se conecta a GitHub y actualiza la información (ver *Sincronización con GitHub*).
+
 ## Convenciones
 
 - Tablas, campos y valores guardados en la base de datos: siempre **en inglés**, aunque el ítem se nombre en castellano.
@@ -31,9 +35,13 @@ Claves actuales:
 | Clave | Descripción | Por defecto |
 |---|---|---|
 | `theme` | Tema de la interfaz (`light`, `dark`). Si está vacío, se usa el de por defecto. | `light` |
+| `general.hide_main_branches` | Oculta `main`, `develop` y `master` en el desplegable de ramas del popup de ítems. | `true` |
 | `layout.sidebar.width` | Ancho actual del sidebar (px). | 240 |
 | `layout.sidebar.default_width` | Ancho al que vuelve con doble clic en el separador. | 240 |
 | `layout.sidebar.min_width` / `max_width` | Límites del arrastre. | 180 / 480 |
+| `layout.main_view.todo_visible` | Si la columna ToDo de la vista de proyecto está visible. Común a todos los proyectos. | `true` |
+| `layout.main_view.explorer_visible` | Si el explorador de archivos de la vista de proyecto está visible. Común a todos los proyectos. | `true` |
+| `github.sync_interval_minutes` | Minutos entre dos sincronizaciones automáticas con GitHub. `0`: solo al arrancar. De momento solo se edita en el fichero. | 15 |
 
 ## Jerarquía de ítems
 
@@ -61,7 +69,7 @@ Ninguna de estas tablas tiene rutas en disco: las rutas locales pertenecen a los
 
 ### `projects`
 
-Solo los campos comunes. Un proyecto puede tener varios repositorios (ver `project_repos`), y cada repositorio tiene su propia ruta local.
+Solo los campos comunes. Un proyecto puede tener varios repositorios (ver `repos`), y cada repositorio tiene su propia ruta local.
 
 ### `epics`
 
@@ -83,6 +91,8 @@ Campos comunes más:
 | `branch` | TEXT | Rama del repositorio |
 | `issue` | TEXT | Issue del repositorio |
 | `repo_id` | INTEGER FK → `repos.id` | Repo al que pertenecen la rama y el issue |
+| `branch_on_github` | INTEGER (0/1) | 1 cuando la rama se ha visto en GitHub. Solo estas macros se cierran si la rama desaparece de GitHub |
+| `github_issues` | INTEGER (0/1) | 1 en la macro *Issues* del repo, que agrupa los issues sin rama |
 
 Debe rellenarse exactamente uno de los dos campos, `project_id` o `epic_id`.
 
@@ -93,12 +103,13 @@ Campos comunes más:
 | Campo | Tipo | Notas |
 |---|---|---|
 | `macro_id` | INTEGER FK → `macros.id` | Obligatorio: una tarea solo depende de una macro |
+| `github_issue` | INTEGER | Número del issue de GitHub del que sale la tarea, en el repo de su macro. Null si no sale de un issue |
 
 Es el desglose más pequeño del trabajo. Su proyecto se obtiene a través de la jerarquía (macro → épica → proyecto, o macro → proyecto).
 
 Las tareas no tienen rama ni issue propios: los heredan de su macro.
 
-**Fuente de verdad: `tasks.md`.** Las tareas salen del fichero `tasks.md` del repositorio, en la rama de la macro (ver *Fichero tasks.md*). La tabla `tasks` es un espejo sincronizado que guarda lo que el fichero no tiene: `id`, `slug`, `status_id`, fechas, etiquetas y notas `task_<id>`.
+**Fuente de verdad:** las tareas que salen de un issue (`github_issue`) siguen a GitHub (ver *Sincronización con GitHub*). El resto sale de `tasks.md`: las tareas salen del fichero `tasks.md` del repositorio, en la rama de la macro (ver *Fichero tasks.md*). La tabla `tasks` es un espejo sincronizado que guarda lo que el fichero no tiene: `id`, `slug`, `status_id`, fechas, etiquetas y notas `task_<id>`.
 
 ## Tablas auxiliares
 
@@ -109,18 +120,32 @@ Las tareas no tienen rama ni issue propios: los heredan de su macro.
 | `id` | INTEGER PK autoincremental | |
 | `url` | TEXT UNIQUE | URL del repositorio remoto |
 | `path` | TEXT | Carpeta local donde está clonado el repositorio. Admite null si aún no se ha clonado |
+| `project_id` | INTEGER FK → `projects.id` | Proyecto al que pertenece. Obligatorio (impuesto con triggers, porque se añadió con `ALTER TABLE`) |
+| `github_account_id` | INTEGER FK → `github_accounts.id` | Cuenta de GitHub con la que se sincroniza. Null: regla de organización o cuenta por defecto. Al borrar la cuenta pasa a null |
 
 Las rutas en disco local van **siempre** asociadas al repositorio, nunca a `projects`, `epics`, `macros` ni `tasks`.
 
-### `project_repos` (tabla de cruce)
+Un repositorio pertenece a **un único proyecto**: se crea desde ese proyecto y no se comparte. Las épicas y macros solo pueden usar repositorios de su proyecto. La migración `003_repos_belong_to_project.sql` añade `project_id` y elimina la antigua tabla de cruce `project_repos`.
 
-Indica qué repositorios pueden pertenecer a cada proyecto.
+### `github_accounts`
 
-| Campo | Tipo |
-|---|---|
-| `id` | INTEGER PK autoincremental |
-| `project_id` | INTEGER FK → `projects.id` |
-| `repo_id` | INTEGER FK → `repos.id` |
+Cuentas de GitHub (solo `github.com`) con las que se sincronizan los repositorios. Solo se guarda el login: el token se pide a GitHub CLI en cada sincronización (`gh auth token -u <login>`) y se pasa a `gh` como `GH_TOKEN`. Migración `005_github_accounts.sql`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | INTEGER PK autoincremental | |
+| `label` | TEXT | Nombre visible. Si se deja vacío, el login |
+| `login` | TEXT UNIQUE (sin distinguir mayúsculas) | Login de GitHub, con sesión en `gh` |
+| `is_default` | INTEGER (0/1) | Cuenta por defecto. Como mucho una (índice único parcial). La primera cuenta añadida lo es |
+
+### `github_owner_rules`
+
+Cuenta que usan todos los repos de un usuario u organización.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `owner` | TEXT PK (sin distinguir mayúsculas) | Usuario u organización, como en la URL (`github.com/<owner>/repo`) |
+| `account_id` | INTEGER FK → `github_accounts.id` | Se borra la regla al borrar la cuenta |
 
 ### `statuses`
 
@@ -246,7 +271,52 @@ Las notas importadas se **mueven** (no se copian). Si en la carpeta nueva ya exi
   - **Tarea que desaparece del fichero** (borrada desde fuera de la app): se marca como *Canceled* y se aplica la propagación de estados.
   - `[x]` corresponde a *Done* en los dos sentidos: marcar `[x]` en el fichero pone la tarea en *Done* y propaga, y poner una tarea en *Done* desde la app escribe `[x]`. Si una tarea pasa a `[ ]` desde el fichero y estaba en *Done*, vuelve a *Triage*. Los demás estados solo existen en la base de datos y en el fichero se ven como `[ ]`.
 
+
+### Sincronización con GitHub
+
+GitHub es la fuente de verdad principal (ver *Fuente de verdad*). La app lee GitHub y actualiza la base de datos.
+
+- **Conexión:** con GitHub CLI (`gh api`) y las sesiones del usuario (`gh auth login`). La app no guarda tokens. Sin `gh`, la sincronización falla con el código `github_gh_not_found`.
+- **Cuenta de cada repo:** la del repo (`repos.github_account_id`); si no tiene, la regla de su owner (`github_owner_rules`); si no, la cuenta por defecto. Sin ninguna, ese repo no se sincroniza y da el error `github_no_account`. El token de cada cuenta se pide una vez por sincronización (`gh auth token -u <login>`); si la cuenta no tiene sesión en `gh`, el error es `github_account_not_logged_in`. Las variables `GITHUB_TOKEN`/`GH_ENTERPRISE_TOKEN` del entorno se ignoran.
+- **Errores:** cada línea es `owner/repo (login): mensaje`, así que se sabe qué cuenta falló. Si GitHub exige SAML SSO, el mensaje empieza por `github_saml_required`.
+- **Repos:** solo los de `github.com` (`https://github.com/o/r(.git)`, `git@github.com:o/r.git`, `ssh://git@github.com/o/r.git`). El resto se ignora.
+- **Cuándo:** al arrancar la app, cada `github.sync_interval_minutes` minutos (`settings.json`) y al pulsar el icono de GitHub de un proyecto en el sidebar (solo ese proyecto). Solo corre una sincronización a la vez; las demás esperan.
+- **Cómo:** cada repo se lee de GitHub sin bloquear la base de datos y luego se aplica en una sola transacción. Si falla la lectura de un repo, ese repo no cambia y se sigue con los demás.
+- **Ramas → macros:** cada rama de GitHub que no tenga macro (mismo `repo_id` y `branch`) se convierte en una macro del proyecto, sin épica, en *Triage*, con la rama como nombre. No se convierten la rama por defecto del repo ni `main`, `develop` y `master`.
+- **Issues → tareas:** cada issue abierto que no tenga tarea se convierte en una tarea en *Triage*, con el título del issue como nombre:
+  - Va a la macro de su rama: la rama vinculada al issue (*linked branch*) o la rama de un pull request que lo cierra, si esa rama tiene macro.
+  - Si no hay vínculo en GitHub, va a la rama que lleva su número en el nombre: `<número>-…` o `<prefijo>/<número>-…` (`feat/109-registro-url` → issue #109). Si encajan varias, la primera en orden alfabético. El vínculo de GitHub tiene prioridad.
+  - Si no tiene rama, va a la macro *Issues* del repo (`github_issues = 1`, sin rama), que se crea la primera vez que hace falta.
+  - Los pull requests no son issues: no se importan. Los issues ya cerrados que Avalon no conoce tampoco.
+- **Cambios en GitHub** (se aplica la propagación de estados):
+  - Rama que desaparece: su macro pasa a *Done* si se fusionó un pull request suyo, o a *Canceled* si no. Solo afecta a macros cuya rama se vio en GitHub (`branch_on_github`), así que una rama solo local nunca cierra su macro.
+  - Issue cerrado: su tarea pasa a *Done* si se completó, o a *Canceled* si es *not planned*, duplicado o ya no existe.
+  - Issue reabierto: si su tarea estaba cerrada, vuelve a *Triage*.
+  - Título cambiado: se actualiza el nombre de la tarea.
+  - Issue que gana rama: si su tarea sigue en la macro *Issues*, se mueve a la macro de esa rama. Una tarea que está en otra macro (porque el usuario la movió o porque ya tenía rama) no se mueve: la ubicación manual se respeta.
+- **Lo que no se toca:** los estados abiertos, épicas, fechas límite, etiquetas y notas son de Avalon. Una macro ya existente no cambia de nombre.
+- Al terminar, el backend envía el evento `github-sync-finished` (con los errores por proyecto) y las vistas recargan sus ítems.
+
+### Mover una macro
+
+Una macro se puede mover a una épica de su mismo proyecto (arrastrándola en el ToDo, o creando una épica desde el popup de una macro sin épica). Se mueve con sus tareas.
+
+- La macro pasa a tener `epic_id` y `project_id` a null. Moverla a una épica de otro proyecto da error (`item_move_other_project`).
+- **Nuevo superior:** se recalcula hacia arriba como si la macro se acabase de crear allí. Una épica cuyo único hijo es la macro toma su estado.
+- **Antiguo superior** (épica o proyecto): si todos los hijos que le quedan comparten estado, toma ese estado y lo propaga hacia arriba. Si no, o si se queda sin hijos, conserva su estado.
+- Crear una épica para una macro es una sola transacción: se crea la épica en el proyecto de la macro y se mueve la macro dentro.
+
+### Mover una tarea
+
+Una tarea se puede mover a otra macro de su mismo proyecto, arrastrándola en el ToDo. Así se asocia un issue a una macro.
+
+- Cambia `tasks.macro_id`. Moverla a una macro de otro proyecto da error (`item_move_other_project`).
+- Una tarea que viene de un issue (`github_issue`) solo se mueve a una macro del mismo repositorio, porque la sincronización la busca por repositorio y número de issue. Si no, da error (`item_move_other_repo`).
+- Los estados se recalculan igual que al mover una macro: la macro nueva como si la tarea se acabase de crear allí y la antigua como si hubiese perdido un hijo.
+
 ---
+
+
 
 ## Puntos pendientes de confirmar
 

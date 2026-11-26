@@ -33,6 +33,10 @@ pub fn id_by_name(conn: &Connection, name: &str) -> rusqlite::Result<i64> {
     conn.query_row("SELECT id FROM statuses WHERE name = ?1", [name], |row| row.get(0))
 }
 
+pub fn priority(conn: &Connection, status_id: i64) -> rusqlite::Result<i64> {
+    conn.query_row("SELECT priority FROM statuses WHERE id = ?1", [status_id], |row| row.get(0))
+}
+
 /// Whether the status closes the item (Done or Canceled).
 pub fn is_closing(conn: &Connection, status_id: i64) -> rusqlite::Result<bool> {
     let name: String = conn.query_row("SELECT name FROM statuses WHERE id = ?1", [status_id], |row| row.get(0))?;

@@ -1,0 +1,685 @@
+<!doctype html>
+<!--
+  MOCKUP ESTÁTICO de la vista de proyecto, para trabajar el aspecto.
+  - No forma parte de la app: no usa la base de datos ni componentes React.
+  - Mismos nombres de clase y valores que src/styles/global.css y los temas, para
+    trasladar los cambios 1:1. Para quitarlo, borra la carpeta mockup/.
+  - Ábrelo directamente en el navegador (doble clic).
+-->
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avalon — mockup</title>
+<style>
+/* ---------- Fonts (same files as the app) ---------- */
+@font-face { font-family: "Montserrat"; src: url("../src/assets/fonts/montserrat/Montserrat-Light.ttf") format("truetype"); font-weight: 300; font-style: normal; }
+@font-face { font-family: "Montserrat"; src: url("../src/assets/fonts/montserrat/Montserrat-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; }
+
+/* ---------- Themes (copied from src/styles/themes) ---------- */
+[data-theme="light"] {
+  /* Fonts */
+  --theme-font-family-base: "Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --theme-font-family-mono: "Cascadia Code", Consolas, monospace;
+  --theme-font-size-base: 14px;
+  --theme-font-size-small: 12px;
+  --theme-font-weight-normal: 300;
+  --theme-font-weight-bold: 600;
+
+  /* App */
+  --theme-color-app-bg: #ffffff;
+  --theme-color-text: #1f2328;
+  --theme-color-text-muted: #656d76;
+  --theme-color-accent: #6d28d9;
+
+  /* Title bar (custom window frame) */
+  --theme-color-titlebar-bg: #eef0f3;
+  --theme-color-titlebar-border: #e3e6ea;
+  --theme-color-titlebar-button-text: #1f2328;
+  --theme-color-titlebar-button-hover-bg: #dde1e6;
+  --theme-color-titlebar-close-hover-bg: #e81123;
+  --theme-color-titlebar-close-hover-text: #ffffff;
+
+  /* Sidebar (left column) */
+  --theme-color-sidebar-bg: #f6f7f9;
+  --theme-color-sidebar-border: #e3e6ea;
+  --theme-color-menu-item-text: #1f2328;
+  --theme-color-menu-item-hover-bg: #eaecf0;
+  --theme-color-menu-item-active-bg: #ede9fe;
+  --theme-color-menu-item-active-text: #5b21b6;
+
+  /* Draggable separator */
+  --theme-color-resize-handle: #e3e6ea;
+  --theme-color-resize-handle-active: #6d28d9;
+
+  /* Main content (right column) */
+  --theme-color-main-bg: #ffffff;
+
+  /* Forms */
+  --theme-color-input-bg: #ffffff;
+  --theme-color-input-border: #d0d7de;
+  --theme-color-input-focus-border: #6d28d9;
+  --theme-color-danger: #cf222e;
+  --theme-color-success: #1a7f37;
+
+  /* Popups (modal dialogs) */
+  --theme-color-dialog-bg: #ffffff;
+  --theme-color-dialog-border: #d0d7de;
+  --theme-color-dialog-backdrop: rgba(31, 35, 40, 0.45);
+
+  /* Buttons */
+  --theme-color-button-bg: #6d28d9;
+  --theme-color-button-text: #ffffff;
+  --theme-color-button-hover-bg: #5b21b6;
+  --theme-color-button-secondary-bg: #f3f4f6;
+  --theme-color-button-secondary-text: #1f2328;
+  --theme-color-button-secondary-hover-bg: #e5e7eb;
+
+  /* Tables */
+  --theme-color-table-border: #e3e6ea;
+  --theme-color-table-header-bg: #f6f7f9;
+  --theme-color-table-row-hover-bg: #f3f4f6;
+  --theme-color-table-row-selected-bg: #ede9fe;
+
+  /* Terminal (minion) */
+  --theme-color-terminal-bg: #f6f8fa;
+  --theme-color-terminal-text: #1f2328;
+  --theme-color-terminal-cursor: #6d28d9;
+  --theme-color-terminal-selection-bg: #d8d0f5;
+
+  /* Scrollbar */
+  --theme-color-scrollbar-thumb: #c8ccd2;
+  --theme-color-scrollbar-track: transparent;
+}
+
+[data-theme="dark"] {
+  /* Fonts */
+  --theme-font-family-base: "Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --theme-font-family-mono: "Cascadia Code", Consolas, monospace;
+  --theme-font-size-base: 14px;
+  --theme-font-size-small: 12px;
+  --theme-font-weight-normal: 300;
+  --theme-font-weight-bold: 600;
+
+  /* App — colors taken from the VS Code theme "One Dark Pro" */
+  --theme-color-app-bg: #282c34;
+  --theme-color-text: #abb2bf;
+  --theme-color-text-muted: #7f848e;
+  --theme-color-accent: #61afef;
+
+  /* Title bar (custom window frame) */
+  --theme-color-titlebar-bg: #21252b;
+  --theme-color-titlebar-border: #181a1f;
+  --theme-color-titlebar-button-text: #abb2bf;
+  --theme-color-titlebar-button-hover-bg: #2c313a;
+  --theme-color-titlebar-close-hover-bg: #e81123;
+  --theme-color-titlebar-close-hover-text: #ffffff;
+
+  /* Sidebar (left column) */
+  --theme-color-sidebar-bg: #21252b;
+  --theme-color-sidebar-border: #181a1f;
+  --theme-color-menu-item-text: #abb2bf;
+  --theme-color-menu-item-hover-bg: #2c313a;
+  --theme-color-menu-item-active-bg: #3a3f4b;
+  --theme-color-menu-item-active-text: #d7dae0;
+
+  /* Draggable separator */
+  --theme-color-resize-handle: #181a1f;
+  --theme-color-resize-handle-active: #61afef;
+
+  /* Main content (right column) */
+  --theme-color-main-bg: #282c34;
+
+  /* Forms */
+  --theme-color-input-bg: #1d1f23;
+  --theme-color-input-border: #3e4452;
+  --theme-color-input-focus-border: #61afef;
+  --theme-color-danger: #e06c75;
+  --theme-color-success: #98c379;
+
+  /* Popups (modal dialogs) */
+  --theme-color-dialog-bg: #21252b;
+  --theme-color-dialog-border: #3e4452;
+  --theme-color-dialog-backdrop: rgba(0, 0, 0, 0.55);
+
+  /* Buttons */
+  --theme-color-button-bg: #4d78cc;
+  --theme-color-button-text: #ffffff;
+  --theme-color-button-hover-bg: #6087cf;
+  --theme-color-button-secondary-bg: #3a3f4b;
+  --theme-color-button-secondary-text: #d7dae0;
+  --theme-color-button-secondary-hover-bg: #404754;
+
+  /* Tables */
+  --theme-color-table-border: #3e4452;
+  --theme-color-table-header-bg: #21252b;
+  --theme-color-table-row-hover-bg: #2c313a;
+  --theme-color-table-row-selected-bg: #3a3f4b;
+
+  /* Terminal (minion) */
+  --theme-color-terminal-bg: #21252b;
+  --theme-color-terminal-text: #abb2bf;
+  --theme-color-terminal-cursor: #61afef;
+  --theme-color-terminal-selection-bg: #3e4451;
+
+  /* Scrollbar */
+  --theme-color-scrollbar-thumb: #4e5666;
+  --theme-color-scrollbar-track: transparent;
+}
+
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; }
+body {
+  background-color: var(--theme-color-app-bg);
+  color: var(--theme-color-text);
+  font-family: var(--theme-font-family-base);
+  font-size: var(--theme-font-size-base);
+  font-weight: var(--theme-font-weight-normal);
+}
+* { scrollbar-color: var(--theme-color-scrollbar-thumb) var(--theme-color-scrollbar-track); scrollbar-width: thin; }
+button { font: inherit; }
+.icon { display: inline-block; flex-shrink: 0; }
+
+/* ---------- Layout ---------- */
+.app-shell { margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+.app-layout { margin: 0; padding: 0; display: flex; min-height: 0; width: 100%; flex: 1; }
+
+/* ---------- Title bar ---------- */
+.title-bar {
+  position: relative; display: flex; align-items: center; height: 30px; width: 100%; flex-shrink: 0; user-select: none;
+  background-color: var(--theme-color-titlebar-bg);
+  border-bottom: 1px solid var(--theme-color-titlebar-border);
+}
+.title-bar__logo { pointer-events: none; margin: 0 8px; height: 18px; width: 18px; flex-shrink: 0; }
+.title-bar__drag { height: 100%; min-width: 0; flex: 1; }
+.location-breadcrumb { position: absolute; top: 0; left: 50%; display: flex; height: 100%; max-width: 50%; transform: translateX(-50%); align-items: center; }
+.location-breadcrumb__list { margin: 0; padding: 0; display: flex; min-width: 0; list-style: none; align-items: center; }
+.location-breadcrumb__item { display: flex; min-width: 0; align-items: center; }
+.location-breadcrumb__item + .location-breadcrumb__item::before { padding: 0 2px; content: "/"; color: var(--theme-color-text-muted); }
+.location-breadcrumb__segment {
+  display: flex; height: 22px; min-width: 0; cursor: default; align-items: center; gap: 4px; border-radius: 4px; border: 0; background: transparent; padding: 0 6px; outline: none;
+  color: var(--theme-color-text-muted); font-size: var(--theme-font-size-small);
+}
+.location-breadcrumb__segment:hover { background-color: var(--theme-color-titlebar-button-hover-bg); color: var(--theme-color-titlebar-button-text); }
+.location-breadcrumb__segment[aria-current] { color: var(--theme-color-titlebar-button-text); font-weight: var(--theme-font-weight-bold); }
+.location-breadcrumb__segment .icon { height: 14px; width: 14px; }
+.location-breadcrumb__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layout-controls { display: flex; height: 100%; flex-shrink: 0; align-items: center; gap: 2px; padding: 0 4px; }
+.title-bar-button {
+  display: flex; height: 22px; width: 26px; cursor: default; align-items: center; justify-content: center; border-radius: 4px; border: 0; background: transparent; padding: 0; outline: none;
+  color: var(--theme-color-titlebar-button-text);
+}
+.title-bar-button:hover { background-color: var(--theme-color-titlebar-button-hover-bg); }
+.title-bar-button .icon { height: 16px; width: 16px; }
+.window-controls { display: flex; height: 100%; flex-shrink: 0; }
+.window-button {
+  display: flex; height: 100%; width: 46px; cursor: default; align-items: center; justify-content: center; border: 0; background: transparent; padding: 0; outline: none;
+  color: var(--theme-color-titlebar-button-text);
+}
+.window-button:hover { background-color: var(--theme-color-titlebar-button-hover-bg); }
+.window-button--close:hover { background-color: var(--theme-color-titlebar-close-hover-bg); color: var(--theme-color-titlebar-close-hover-text); }
+.window-button .icon { height: 16px; width: 16px; }
+
+/* ---------- Sidebar ---------- */
+.sidebar { margin: 0; padding: 0; display: flex; height: 100%; flex-shrink: 0; flex-direction: column; background-color: var(--theme-color-sidebar-bg); }
+.menu-item {
+  margin: 0 8px; display: block; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 6px; padding: 6px 12px;
+  color: var(--theme-color-menu-item-text);
+}
+.menu-item:hover { background-color: var(--theme-color-menu-item-hover-bg); }
+.menu-item--active { background-color: var(--theme-color-menu-item-active-bg); color: var(--theme-color-menu-item-active-text); }
+.menu-item--active:hover { background-color: var(--theme-color-menu-item-active-bg); }
+.project-menu { margin: 0; padding: 0; display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.project-menu__title {
+  flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 20px 4px; text-transform: uppercase; letter-spacing: 0.025em;
+  color: var(--theme-color-text-muted); font-size: var(--theme-font-size-small); font-weight: var(--theme-font-weight-bold);
+}
+.project-menu__list { margin: 0; padding: 0; min-height: 0; flex: 1; list-style: none; overflow-x: hidden; overflow-y: auto; }
+.sidebar__footer { margin: 0; padding: 0; flex-shrink: 0; border-top: 1px solid var(--theme-color-sidebar-border); }
+
+/* ---------- Resize handles (static here) ---------- */
+.resize-handle { position: relative; z-index: 10; flex-shrink: 0; background-color: var(--theme-color-resize-handle); transition: background-color 120ms; }
+.resize-handle--horizontal { height: 100%; width: 1px; cursor: col-resize; }
+.resize-handle--vertical { height: 1px; width: 100%; cursor: row-resize; }
+.resize-handle:hover { background-color: var(--theme-color-resize-handle-active); box-shadow: 0 0 0 1px var(--theme-color-resize-handle-active); }
+
+.main-content { margin: 0; padding: 0; height: 100%; min-width: 0; flex: 1; overflow: auto; background-color: var(--theme-color-main-bg); }
+
+/* ---------- Project view ---------- */
+.main-view { display: flex; height: 100%; min-height: 0; }
+.main-view__todo { height: 100%; flex-shrink: 0; overflow-y: auto; }
+.main-view__minion { height: 100%; min-width: 0; flex: 1; }
+.main-view__explorer { height: 100%; flex-shrink: 0; overflow: auto; }
+
+/* ---------- ToDo ---------- */
+.todo { margin: 0; padding: 0; }
+.todo-toolbar { position: sticky; top: 0; z-index: 1; margin: 0; padding: 0; display: flex; height: 40px; align-items: center; gap: 8px; background-color: var(--theme-color-main-bg); }
+.todo-toolbar__title { margin: 0; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.15em; font-weight: var(--theme-font-weight-bold); }
+.todo-toolbar__actions { display: flex; flex-shrink: 0; align-items: center; gap: 2px; }
+.todo-toolbar__button {
+  display: flex; height: 28px; width: 28px; cursor: pointer; align-items: center; justify-content: center; border-radius: 6px; border: 0; background: transparent; padding: 0; outline: none;
+  color: var(--theme-color-text);
+}
+.todo-toolbar__button:hover:not(:disabled) { background-color: var(--theme-color-table-row-hover-bg); }
+.todo-toolbar__button:disabled { cursor: default; opacity: 0.35; }
+.todo-toolbar__button .icon { height: 18px; width: 18px; }
+.todo-list { margin: 0; padding: 0; list-style: none; }
+.todo-item__row { display: flex; min-width: 0; cursor: pointer; flex-direction: column; border-radius: 6px; padding: 4px; outline: none; }
+.todo-item__line { margin: 0; padding: 0; display: flex; min-width: 0; align-items: center; gap: 8px; }
+.todo-item__line--end { justify-content: flex-end; }
+.todo-item--macro > .todo-item__row { margin-left: 16px; }
+.todo-item--task > .todo-item__row { margin-left: 32px; }
+.todo-item__row:hover { background-color: var(--theme-color-table-row-hover-bg); }
+.todo-item__row:focus-visible { box-shadow: inset 0 0 0 1px var(--theme-color-input-focus-border); }
+.todo-item__row--selected, .todo-item__row--selected:hover { background-color: var(--theme-color-table-row-selected-bg); }
+.todo-item__toggle, .todo-item__toggle-spacer { display: inline-flex; height: 20px; width: 20px; flex-shrink: 0; align-items: center; justify-content: center; }
+.todo-item__toggle { cursor: pointer; border-radius: 4px; border: 0; background: transparent; padding: 0; color: var(--theme-color-text-muted); }
+.todo-item__toggle:hover { color: var(--theme-color-text); }
+.todo-item__type {
+  flex-shrink: 0; border-radius: 4px; padding: 0 6px; text-transform: uppercase;
+  border: 1px solid var(--theme-color-table-border); color: var(--theme-color-text-muted);
+  font-size: var(--theme-font-size-small); font-weight: var(--theme-font-weight-bold);
+}
+.todo-item__type--epic { border-color: var(--theme-color-accent); color: var(--theme-color-accent); }
+.todo-item__name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-item--epic > .todo-item__row .todo-item__name { font-weight: var(--theme-font-weight-bold); }
+.todo-item__status { flex-shrink: 0; color: var(--theme-color-text-muted); font-size: var(--theme-font-size-small); }
+.todo-item--collapsed > .todo-list { display: none; }
+
+/* ---------- Minion ---------- */
+.minion { display: flex; height: 100%; min-height: 0; flex-direction: column; }
+.minion__top { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.minion__terminals { min-height: 0; flex-shrink: 0; overflow: hidden; background-color: var(--theme-color-terminal-bg); }
+.minion-tabs { display: flex; flex-shrink: 0; align-items: center; gap: 8px; border-bottom: 1px solid var(--theme-color-table-border); }
+.minion-tabs__list { display: flex; align-items: flex-end; }
+.minion-tab {
+  margin: 0; cursor: pointer; border: 0; background: transparent; padding: 6px 12px; outline: none;
+  border-bottom: 2px solid transparent; color: var(--theme-color-text-muted);
+}
+.minion-tab--active { border-bottom-color: var(--theme-color-accent); color: var(--theme-color-text); }
+.terminal-button {
+  margin: 0; display: inline-flex; cursor: pointer; align-items: center; gap: 4px; border-radius: 4px; border: 0; background: transparent; padding: 4px 8px; outline: none;
+  color: var(--theme-color-text);
+}
+.terminal-button:hover:not(:disabled) { background-color: var(--theme-color-table-row-hover-bg); }
+.terminal-button__icon { height: 16px; width: 16px; flex-shrink: 0; }
+.notes-editor { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.notes-editor__text {
+  margin: 0; min-height: 0; width: 100%; flex: 1; resize: none; border: 0; background: transparent; padding: 0; outline: none;
+  color: var(--theme-color-text); font-family: var(--theme-font-family-mono); font-size: var(--theme-font-size-base);
+}
+/* Static imitation of xterm.js (the real terminal uses the same colors). */
+.terminal-view {
+  height: 100%; width: 100%; margin: 0; overflow: hidden; white-space: pre;
+  color: var(--theme-color-terminal-text); font-family: var(--theme-font-family-mono); font-size: 13px; line-height: 1.2;
+}
+.t-muted { color: var(--theme-color-text-muted); }
+.t-red { color: var(--theme-color-danger); }
+.t-green { color: var(--theme-color-success); }
+.t-cursor { background-color: var(--theme-color-terminal-cursor); }
+
+/* ---------- File explorer ---------- */
+.file-explorer { margin: 0; padding: 0; }
+.file-explorer__title { margin: 0 0 12px; font-size: 1.15em; font-weight: var(--theme-font-weight-bold); }
+.file-explorer__root {
+  margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; text-transform: uppercase;
+  color: var(--theme-color-text-muted); font-size: var(--theme-font-size-small); font-weight: var(--theme-font-weight-bold);
+}
+.explorer-tree { margin: 0; padding: 0; list-style: none; }
+.explorer-tree .explorer-tree { padding-left: 12px; }
+.explorer-entry__row {
+  display: flex; width: 100%; min-width: 0; cursor: pointer; align-items: center; gap: 4px; border-radius: 4px; border: 0; background: transparent; padding: 2px 4px; text-align: left; outline: none;
+  color: var(--theme-color-text);
+}
+.explorer-entry__row:hover { background-color: var(--theme-color-table-row-hover-bg); }
+.explorer-entry__icons { display: flex; flex-shrink: 0; align-items: center; gap: 2px; color: var(--theme-color-text-muted); }
+.explorer-entry__icons .icon, .explorer-entry__chevron-spacer { height: 16px; width: 16px; display: inline-block; }
+.explorer-entry__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Only for the mockup ---------- */
+.mockup-theme-toggle {
+  position: fixed; right: 12px; bottom: 12px; z-index: 100; border-radius: 6px; padding: 6px 10px; cursor: pointer;
+  border: 1px solid var(--theme-color-input-border); background: var(--theme-color-button-secondary-bg); color: var(--theme-color-button-secondary-text);
+  font-size: var(--theme-font-size-small); opacity: 0.8;
+}
+.mockup-theme-toggle:hover { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="title-bar">
+    <svg class="title-bar__logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Avalon">
+  <title>Avalon</title>
+
+  <!-- Fondo transparente. Bloques planos (relleno pastel + borde del mismo tono mas intenso),
+       todas las esquinas en punta, sin curvas. Un mismo grosor (20) para los tres elementos.
+       La A y los <> comparten la misma recta (pendiente 0.55): son el mismo trazo partido.
+       Los extremos del lado derecho estan cortados en paralelo al check, como si los cortara. -->
+  <g transform="translate(-6 3)" stroke-width="4" stroke-linejoin="miter" stroke-miterlimit="12">
+
+    <!-- La A (lila) -->
+    <path
+      d="M65.64 168.13 L128 54.75 L175.96 141.93 L191.28 128.3 L128 13.25 L48.12 158.49 Z"
+      fill="#C4B5FD"
+      stroke="#7C3AED"
+    />
+
+    <!-- Los <> (azul): continuacion exacta de las patas de la A -->
+    <g fill="#93C5FD" stroke="#2563EB">
+      <path d="M42.82 168.12 L25.29 200 L42.82 231.88 L60.34 222.24 L48.11 200 L60.34 177.76 Z" />
+      <path d="M196.71 179.68 L207.89 200 L195.66 222.24 L213.18 231.88 L230.71 200 L212.04 166.04 Z" />
+    </g>
+
+    <!-- El check (verde): baja hasta el fondo, cruza la separacion de los dos bloques
+         y sale por la derecha = la "/" de </> -->
+    <path
+      d="M77.85 182.8 L116.31 236.89 L242.65 124.47 L229.35 109.53 L119.69 207.11 L94.15 171.2 Z"
+      fill="#86EFAC"
+      stroke="#16A34A"
+    />
+  </g>
+</svg>
+    <div class="title-bar__drag"></div>
+    <nav class="location-breadcrumb" aria-label="Ubicación">
+      <ol class="location-breadcrumb__list">
+        <li class="location-breadcrumb__item"><button type="button" class="location-breadcrumb__segment"><span class="location-breadcrumb__name">Avalon Web</span></button></li>
+        <li class="location-breadcrumb__item"><button type="button" class="location-breadcrumb__segment"><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10.5 3L8 9l4 13l4-13l-2.5-6"/><path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3zM2 9h20"/></g></svg><span class="location-breadcrumb__name">Gestión de usuarios</span></button></li>
+        <li class="location-breadcrumb__item"><button type="button" class="location-breadcrumb__segment" aria-current="location"><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3zM7 16.5l-4.74-2.85M7 16.5l5-3m-5 3v5.17m5-8.17V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5zm5 3l-5-3m5 3l4.74-2.85M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3l5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0zM12 8L7.26 5.15M12 8l4.74-2.85M12 13.5V8"/></g></svg><span class="location-breadcrumb__name">Login con SSO</span></button></li>
+      </ol>
+    </nav>
+    <div class="layout-controls">
+      <button type="button" class="title-bar-button" title="Ocultar ToDo"><svg class="icon" viewBox="0 0 16 16" width="1.2em" height="1.2em" aria-hidden="true"><path fill="currentColor" d="M12.5 1A2.5 2.5 0 0 1 15 3.5v9a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 1 12.5v-9A2.5 2.5 0 0 1 3.5 1zm0 13a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 12.5 2H7v12z"/></svg></button>
+      <button type="button" class="title-bar-button" title="Ocultar explorador"><svg class="icon" viewBox="0 0 16 16" width="1.2em" height="1.2em" aria-hidden="true"><path fill="currentColor" d="M12.5 1A2.5 2.5 0 0 1 15 3.5v9a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 1 12.5v-9A2.5 2.5 0 0 1 3.5 1zM9 14V2H3.5A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14z"/></svg></button>
+    </div>
+    <div class="window-controls">
+      <button type="button" class="window-button" title="Minimizar"><svg class="icon" viewBox="0 0 16 16" width="1.2em" height="1.2em" aria-hidden="true"><path fill="currentColor" d="M3 7.5a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5"/></svg></button>
+      <button type="button" class="window-button" title="Maximizar"><svg class="icon" viewBox="0 0 16 16" width="1.2em" height="1.2em" aria-hidden="true"><path fill="currentColor" d="M2 4.5A2.5 2.5 0 0 1 4.5 2h7A2.5 2.5 0 0 1 14 4.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 2 11.5zM4.5 3A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 11.5 3z"/></svg></button>
+      <button type="button" class="window-button window-button--close" title="Cerrar"><svg class="icon" viewBox="0 0 16 16" width="1.2em" height="1.2em" aria-hidden="true"><path fill="currentColor" d="m2.589 2.716l.057-.07a.5.5 0 0 1 .638-.057l.07.057L8 7.293l4.646-4.647a.5.5 0 0 1 .708.708L8.707 8l4.647 4.646a.5.5 0 0 1 .057.638l-.057.07a.5.5 0 0 1-.638.057l-.07-.057L8 8.707l-4.646 4.647a.5.5 0 0 1-.708-.708L7.293 8L2.646 3.354a.5.5 0 0 1-.057-.638l.057-.07z"/></svg></button>
+    </div>
+  </header>
+
+  <div class="app-layout">
+    <nav class="sidebar" style="width: 240px">
+      <div class="menu-item" role="menuitem">Inicio</div>
+      <div class="project-menu">
+        <div class="project-menu__title">Proyectos</div>
+        <ul class="project-menu__list">
+<li><div class="menu-item menu-item--active" role="menuitem" tabindex="0" aria-current="page">Avalon Web</div></li>
+<li><div class="menu-item" role="menuitem" tabindex="0">Avalon Desktop</div></li>
+<li><div class="menu-item" role="menuitem" tabindex="0">Portal de clientes</div></li>
+<li><div class="menu-item" role="menuitem" tabindex="0">Data Lake</div></li>
+        </ul>
+      </div>
+      <div class="sidebar__footer">
+        <div class="menu-item" role="menuitem" tabindex="0">Ajustes</div>
+      </div>
+    </nav>
+    <div class="resize-handle resize-handle--horizontal"></div>
+
+    <main class="main-content">
+      <div class="main-view">
+        <section class="main-view__todo" style="width: 480px">
+          <div class="todo">
+            <div class="todo-toolbar">
+              <h2 class="todo-toolbar__title">ToDo</h2>
+              <div class="todo-toolbar__actions">
+                <button type="button" class="todo-toolbar__button" title="Agregar épica" disabled><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10.5 3L8 9l4 13l4-13l-2.5-6"/><path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3zM2 9h20"/></g></svg></button>
+                <button type="button" class="todo-toolbar__button" title="Agregar macro" disabled><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3zM7 16.5l-4.74-2.85M7 16.5l5-3m-5 3v5.17m5-8.17V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5zm5 3l-5-3m5 3l4.74-2.85M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3l5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0zM12 8L7.26 5.15M12 8l4.74-2.85M12 13.5V8"/></g></svg></button>
+                <button type="button" class="todo-toolbar__button" title="Agregar tarea"><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"/><path d="m9 11l3 3L22 4"/></g></svg></button>
+              </div>
+            </div>
+<ul class="todo-list">
+<li class="todo-item todo-item--epic">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><button type="button" class="todo-item__toggle" aria-expanded="true">▾</button><span class="todo-item__type todo-item__type--epic">Épica</span><span class="todo-item__name" title="Gestión de usuarios">Gestión de usuarios</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">In Progress</span></div>
+</div>
+<ul class="todo-list">
+<li class="todo-item todo-item--macro">
+<div class="todo-item__row todo-item__row--selected" tabindex="0" aria-current="true">
+<div class="todo-item__line"><button type="button" class="todo-item__toggle" aria-expanded="true">▾</button><span class="todo-item__type todo-item__type--macro">Macro</span><span class="todo-item__name" title="Login con SSO">Login con SSO</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">In Progress</span></div>
+</div>
+<ul class="todo-list">
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Configurar proveedor OIDC">Configurar proveedor OIDC</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Done</span></div>
+</div>
+</li>
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Pantalla de login">Pantalla de login</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">In Progress</span></div>
+</div>
+</li>
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Refresco de tokens">Refresco de tokens</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Todo</span></div>
+</div>
+</li>
+</ul>
+</li>
+<li class="todo-item todo-item--macro">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><button type="button" class="todo-item__toggle" aria-expanded="true">▾</button><span class="todo-item__type todo-item__type--macro">Macro</span><span class="todo-item__name" title="Perfil de usuario">Perfil de usuario</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Todo</span></div>
+</div>
+<ul class="todo-list">
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Editar avatar">Editar avatar</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Todo</span></div>
+</div>
+</li>
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Cambiar contraseña">Cambiar contraseña</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Triage</span></div>
+</div>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="todo-item todo-item--epic">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><button type="button" class="todo-item__toggle" aria-expanded="true">▾</button><span class="todo-item__type todo-item__type--epic">Épica</span><span class="todo-item__name" title="Facturación">Facturación</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Triage</span></div>
+</div>
+<ul class="todo-list">
+<li class="todo-item todo-item--macro">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><button type="button" class="todo-item__toggle" aria-expanded="true">▾</button><span class="todo-item__type todo-item__type--macro">Macro</span><span class="todo-item__name" title="Pasarela de pago">Pasarela de pago</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Triage</span></div>
+</div>
+<ul class="todo-list">
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Integrar Stripe">Integrar Stripe</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Triage</span></div>
+</div>
+</li>
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Webhooks de cobro">Webhooks de cobro</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Triage</span></div>
+</div>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="todo-item todo-item--epic">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><button type="button" class="todo-item__toggle" aria-expanded="true">▾</button><span class="todo-item__type todo-item__type--epic">Épica</span><span class="todo-item__name" title="Informes">Informes</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Done</span></div>
+</div>
+<ul class="todo-list">
+<li class="todo-item todo-item--macro">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><button type="button" class="todo-item__toggle" aria-expanded="true">▾</button><span class="todo-item__type todo-item__type--macro">Macro</span><span class="todo-item__name" title="Exportar a CSV">Exportar a CSV</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Done</span></div>
+</div>
+<ul class="todo-list">
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Endpoint de exportación">Endpoint de exportación</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Done</span></div>
+</div>
+</li>
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Botón en la tabla">Botón en la tabla</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Done</span></div>
+</div>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="todo-item todo-item--macro">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><button type="button" class="todo-item__toggle" aria-expanded="true">▾</button><span class="todo-item__type todo-item__type--macro">Macro</span><span class="todo-item__name" title="Refactor de la capa de datos">Refactor de la capa de datos</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">In Review</span></div>
+</div>
+<ul class="todo-list">
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Extraer repositorios">Extraer repositorios</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Done</span></div>
+</div>
+</li>
+<li class="todo-item todo-item--task">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--task">Tarea</span><span class="todo-item__name" title="Tests de integración">Tests de integración</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">In Review</span></div>
+</div>
+</li>
+</ul>
+</li>
+<li class="todo-item todo-item--macro">
+<div class="todo-item__row" tabindex="0">
+<div class="todo-item__line"><span class="todo-item__toggle-spacer"></span><span class="todo-item__type todo-item__type--macro">Macro</span><span class="todo-item__name" title="Actualizar dependencias">Actualizar dependencias</span></div>
+<div class="todo-item__line todo-item__line--end"><span class="todo-item__status">Todo</span></div>
+</div>
+</li>
+</ul>
+          </div>
+        </section>
+        <div class="resize-handle resize-handle--horizontal"></div>
+
+        <section class="main-view__minion">
+          <div class="minion">
+            <div class="minion__top">
+              <div class="minion-tabs">
+                <div class="minion-tabs__list" role="tablist">
+                  <button type="button" role="tab" aria-selected="true" class="minion-tab minion-tab--active">Notas</button>
+                </div>
+                <button type="button" class="terminal-button" title="Ya hay una terminal abierta en esta carpeta"><svg class="terminal-button__icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="currentColor" d="M18.75 1.5H5.25A3.754 3.754 0 0 0 1.5 5.25v13.5a3.753 3.753 0 0 0 3.75 3.75h13.5a3.753 3.753 0 0 0 3.75-3.75V5.25a3.754 3.754 0 0 0-3.75-3.75M21 18.75c0 1.24-1.01 2.25-2.25 2.25H5.25C4.01 21 3 19.99 3 18.75V5.25C3 4.01 4.01 3 5.25 3h13.5C19.99 3 21 4.01 21 5.25zm-10.719-5.469l-4.5 4.5a.753.753 0 0 1-1.062 0a.75.75 0 0 1 0-1.06l3.969-3.97l-3.969-3.968a.75.75 0 0 1 1.06-1.061l4.5 4.5a.75.75 0 0 1 0 1.06zM19.5 17.25a.75.75 0 0 1-.75.75h-7.5a.75.75 0 0 1 0-1.5h7.5a.75.75 0 0 1 .75.75"/></svg><span>Terminal</span></button>
+              </div>
+              <div class="notes-editor">
+                <textarea class="notes-editor__text" spellcheck="false" placeholder="Escribe aquí tus notas (Markdown)"># Login con SSO
+
+- Proveedor: Keycloak (realm `avalon`).
+- Redirect URI: http://localhost:1420/callback
+
+## Dudas
+- ¿Guardamos el refresh token en el keychain?
+</textarea>
+              </div>
+            </div>
+            <div class="resize-handle resize-handle--vertical"></div>
+            <div class="minion__terminals" style="height: 280px">
+              <pre class="terminal-view"><span class="t-muted">PS C:\repos\avalon-web&gt;</span> git status
+On branch feature/login-sso
+Changes not staged for commit:
+  <span class="t-red">modified:   src/auth/oidc.ts</span>
+  <span class="t-red">modified:   src/auth/session.ts</span>
+
+<span class="t-muted">PS C:\repos\avalon-web&gt;</span> pnpm test
+ <span class="t-green">✓</span> auth/oidc.test.ts (6)
+ <span class="t-green">✓</span> auth/session.test.ts (4)
+
+ Test Files  <span class="t-green">2 passed</span> (2)
+<span class="t-muted">PS C:\repos\avalon-web&gt;</span> <span class="t-cursor"> </span></pre>
+            </div>
+          </div>
+        </section>
+        <div class="resize-handle resize-handle--horizontal"></div>
+
+        <section class="main-view__explorer" style="width: 280px">
+          <div class="file-explorer">
+            <h2 class="file-explorer__title">Archivos</h2>
+            <div class="file-explorer__root" title="C:\repos\avalon-web">avalon-web</div>
+<ul class="explorer-tree">
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></span><span class="explorer-entry__name">src</span></button>
+<ul class="explorer-tree">
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></span><span class="explorer-entry__name">auth</span></button>
+<ul class="explorer-tree">
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><span class="explorer-entry__chevron-spacer"></span><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></g></svg></span><span class="explorer-entry__name">oidc.ts</span></button>
+</li>
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><span class="explorer-entry__chevron-spacer"></span><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></g></svg></span><span class="explorer-entry__name">session.ts</span></button>
+</li>
+</ul>
+</li>
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18l6-6l-6-6"/></svg><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></span><span class="explorer-entry__name">components</span></button>
+</li>
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><span class="explorer-entry__chevron-spacer"></span><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></g></svg></span><span class="explorer-entry__name">main.ts</span></button>
+</li>
+</ul>
+</li>
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18l6-6l-6-6"/></svg><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></span><span class="explorer-entry__name">openspec</span></button>
+</li>
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18l6-6l-6-6"/></svg><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></span><span class="explorer-entry__name">tests</span></button>
+</li>
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><span class="explorer-entry__chevron-spacer"></span><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></g></svg></span><span class="explorer-entry__name">package.json</span></button>
+</li>
+<li class="explorer-entry"><button type="button" class="explorer-entry__row"><span class="explorer-entry__icons"><span class="explorer-entry__chevron-spacer"></span><svg class="icon" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></g></svg></span><span class="explorer-entry__name">README.md</span></button>
+</li>
+</ul>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<button type="button" class="mockup-theme-toggle" id="mockup-theme-toggle">Tema: claro</button>
+
+<script>
+  // Mockup only: theme switch, row selection and collapsing.
+  const root = document.documentElement;
+  const themeButton = document.getElementById("mockup-theme-toggle");
+  themeButton.addEventListener("click", () => {
+    const dark = root.dataset.theme !== "dark";
+    root.dataset.theme = dark ? "dark" : "light";
+    themeButton.textContent = dark ? "Tema: oscuro" : "Tema: claro";
+  });
+
+  document.querySelectorAll(".todo-item__row").forEach((row) => {
+    row.addEventListener("click", () => {
+      document.querySelectorAll(".todo-item__row--selected").forEach((r) => {
+        r.classList.remove("todo-item__row--selected");
+        r.removeAttribute("aria-current");
+      });
+      row.classList.add("todo-item__row--selected");
+      row.setAttribute("aria-current", "true");
+    });
+  });
+
+  document.querySelectorAll(".todo-item__toggle").forEach((toggle) => {
+    toggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const item = toggle.closest(".todo-item");
+      const collapsed = item.classList.toggle("todo-item--collapsed");
+      toggle.textContent = collapsed ? "▸" : "▾";
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+    });
+  });
+</script>
+</body>
+</html>

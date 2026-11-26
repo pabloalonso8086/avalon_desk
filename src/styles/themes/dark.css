@@ -44,6 +44,11 @@
   --theme-color-danger: #e06c75;
   --theme-color-success: #98c379;
 
+  /* Popups (modal dialogs) */
+  --theme-color-dialog-bg: #21252b;
+  --theme-color-dialog-border: #3e4452;
+  --theme-color-dialog-backdrop: rgba(0, 0, 0, 0.55);
+
   /* Buttons */
   --theme-color-button-bg: #4d78cc;
   --theme-color-button-text: #ffffff;
@@ -57,6 +62,12 @@
   --theme-color-table-header-bg: #21252b;
   --theme-color-table-row-hover-bg: #2c313a;
   --theme-color-table-row-selected-bg: #3a3f4b;
+
+  /* Terminal (minion) */
+  --theme-color-terminal-bg: #21252b;
+  --theme-color-terminal-text: #abb2bf;
+  --theme-color-terminal-cursor: #61afef;
+  --theme-color-terminal-selection-bg: #3e4451;
 
   /* Scrollbar */
   --theme-color-scrollbar-thumb: #4e5666;

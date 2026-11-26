@@ -5,6 +5,10 @@ import { ProjectViewHost } from "~/components/layout/ProjectViewHost";
 import { DEFAULT_LANGUAGE, I18nProvider } from "~/i18n";
 import { DEFAULT_THEME } from "~/styles/themes";
 import { ThemeProvider } from "~/styles/themes/ThemeProvider";
+import { CurrentLocationProvider } from "~/components/main-view/CurrentLocationProvider";
+import { MainViewPanelsProvider } from "~/components/main-view/MainViewPanelsProvider";
+import { TerminalsProvider } from "~/components/terminals/TerminalsProvider";
+import { GithubSyncProvider } from "~/components/github/GithubSyncProvider";
 import globalCss from "~/styles/global.css?url";
 import logoUrl from "~/assets/avalon_logo.svg";
 
@@ -42,10 +46,18 @@ function RootComponent() {
   return (
     <I18nProvider>
       <ThemeProvider>
-        <AppLayout>
-          <Outlet />
-          <ProjectViewHost />
-        </AppLayout>
+        <MainViewPanelsProvider>
+          <CurrentLocationProvider>
+            <TerminalsProvider>
+              <GithubSyncProvider>
+                <AppLayout>
+                  <Outlet />
+                  <ProjectViewHost />
+                </AppLayout>
+              </GithubSyncProvider>
+            </TerminalsProvider>
+          </CurrentLocationProvider>
+        </MainViewPanelsProvider>
       </ThemeProvider>
     </I18nProvider>
   );

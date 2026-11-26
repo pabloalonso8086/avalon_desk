@@ -1,24 +1,48 @@
+mod agent_state;
+mod claude_hooks;
 mod commands;
 mod db;
+mod explorer;
+mod explorer_watch;
+mod git;
+mod github;
+mod github_sync;
+mod notes;
 mod paths;
 mod settings;
+mod terminal;
 
 use std::sync::Mutex;
 
 use commands::Database;
+use explorer_watch::ExplorerWatchers;
+use github_sync::GithubSync;
+use notes::Notes;
 use paths::AppPaths;
 use settings::Settings;
+use terminal::Terminals;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let paths = AppPaths::resolve().expect("could not create the data folders next to the executable");
     let conn = db::open(&paths.database_file()).expect("could not open the database");
     let settings = Settings::load(paths.settings_file()).expect("could not load settings.json");
+    let agents_dir = paths.agents_dir.clone();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Database(Mutex::new(conn)))
         .manage(settings)
+        .manage(Notes::new(paths.notes_dir.clone()))
+        .manage(Terminals::new(paths.agents_dir.clone()))
+        .manage(ExplorerWatchers::default())
+        .manage(GithubSync::default())
+        .setup(move |app| {
+            github_sync::start_background(app.handle().clone());
+            claude_hooks::install();
+            agent_state::start(app.handle().clone(), agents_dir);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::list_projects,
             commands::list_project_catalog,
@@ -33,7 +57,39 @@ pub fn run() {
             commands::path_exists,
             commands::get_settings,
             commands::set_sidebar_width,
-            commands::set_theme
+            commands::set_theme,
+            commands::set_hide_main_branches,
+            commands::list_dir,
+            commands::explorer_watch,
+            commands::explorer_unwatch,
+            commands::set_main_view_panels,
+            commands::get_item,
+            commands::create_item,
+            commands::update_item,
+            commands::move_macro_to_epic,
+            commands::move_task_to_macro,
+            commands::create_epic_for_macro,
+            commands::list_branches,
+            commands::current_branch,
+            commands::github_sync,
+            commands::list_github_accounts,
+            commands::list_gh_logins,
+            commands::open_gh_login,
+            commands::add_github_account,
+            commands::remove_github_account,
+            commands::set_default_github_account,
+            commands::verify_github_account,
+            commands::list_github_owner_rules,
+            commands::set_github_owner_rule,
+            commands::delete_github_owner_rule,
+            commands::set_repo_github_account,
+            commands::detect_repo_github_account,
+            commands::open_note,
+            commands::save_note,
+            commands::terminal_open,
+            commands::terminal_write,
+            commands::terminal_resize,
+            commands::terminal_close
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Tauri application");

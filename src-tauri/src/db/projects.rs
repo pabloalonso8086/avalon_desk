@@ -1,4 +1,4 @@
-//! Data access for the `projects` table and its links to repos (`project_repos`).
+//! Data access for the `projects` table. Its repos are in `repos.rs`.
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,8 @@ pub struct ProjectMenuEntry {
     pub id: i64,
     pub slug: String,
     pub name: String,
+    /// The project has at least one repository (shows the GitHub icon in the sidebar).
+    pub has_repos: bool,
 }
 
 /// Row of the project catalog shown in the Projects setting.
@@ -27,7 +29,7 @@ pub struct ProjectCatalogEntry {
     pub repo_count: i64,
 }
 
-/// Full project, with the ids of its linked repos.
+/// Full project.
 #[derive(Debug, Serialize)]
 pub struct ProjectDetail {
     pub id: i64,
@@ -38,7 +40,6 @@ pub struct ProjectDetail {
     pub updated_at: i64,
     pub closed_at: Option<i64>,
     pub deadline: Option<i64>,
-    pub repo_ids: Vec<i64>,
     /// Whether the project has epics or macros. Its status is then locked in the form.
     pub has_children: bool,
 }
@@ -53,8 +54,6 @@ pub struct ProjectInput {
     /// `None`: the default status (Triage).
     pub status_id: Option<i64>,
     pub deadline: Option<i64>,
-    #[serde(default)]
-    pub repo_ids: Vec<i64>,
 }
 
 #[derive(Debug)]
@@ -80,12 +79,18 @@ impl std::fmt::Display for SaveError {
 
 /// Projects for the sidebar menu, alphabetically.
 pub fn list_menu(conn: &Connection) -> rusqlite::Result<Vec<ProjectMenuEntry>> {
-    let mut stmt = conn.prepare("SELECT id, slug, name FROM projects ORDER BY name COLLATE NOCASE")?;
+    let mut stmt = conn.prepare(
+        "SELECT p.id, p.slug, p.name,
+                EXISTS (SELECT 1 FROM repos r WHERE r.project_id = p.id)
+         FROM projects p
+         ORDER BY p.name COLLATE NOCASE",
+    )?;
     let rows = stmt.query_map([], |row| {
         Ok(ProjectMenuEntry {
             id: row.get(0)?,
             slug: row.get(1)?,
             name: row.get(2)?,
+            has_repos: row.get(3)?,
         })
     })?;
     rows.collect()
@@ -95,7 +100,7 @@ pub fn list_menu(conn: &Connection) -> rusqlite::Result<Vec<ProjectMenuEntry>> {
 pub fn list_catalog(conn: &Connection) -> rusqlite::Result<Vec<ProjectCatalogEntry>> {
     let mut stmt = conn.prepare(
         "SELECT p.id, p.name, p.slug, s.name, p.deadline,
-                (SELECT COUNT(*) FROM project_repos pr WHERE pr.project_id = p.id)
+                (SELECT COUNT(*) FROM repos r WHERE r.project_id = p.id)
          FROM projects p
          JOIN statuses s ON s.id = p.status_id
          ORDER BY p.name COLLATE NOCASE",
@@ -114,7 +119,7 @@ pub fn list_catalog(conn: &Connection) -> rusqlite::Result<Vec<ProjectCatalogEnt
 }
 
 pub fn get(conn: &Connection, id: i64) -> rusqlite::Result<ProjectDetail> {
-    let mut detail = conn.query_row(
+    conn.query_row(
         "SELECT id, name, slug, status_id, created_at, updated_at, closed_at, deadline,
                 EXISTS(SELECT 1 FROM epics WHERE project_id = projects.id)
                 OR EXISTS(SELECT 1 FROM macros WHERE project_id = projects.id)
@@ -130,20 +135,13 @@ pub fn get(conn: &Connection, id: i64) -> rusqlite::Result<ProjectDetail> {
                 updated_at: row.get(5)?,
                 closed_at: row.get(6)?,
                 deadline: row.get(7)?,
-                repo_ids: Vec::new(),
                 has_children: row.get(8)?,
             })
         },
-    )?;
-
-    let mut stmt = conn.prepare("SELECT repo_id FROM project_repos WHERE project_id = ?1 ORDER BY id")?;
-    detail.repo_ids = stmt
-        .query_map([id], |row| row.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(detail)
+    )
 }
 
-/// Creates a project and links its repos.
+/// Creates a project. Its repos are added afterwards (`repos::create`).
 pub fn create(conn: &Connection, input: &ProjectInput) -> Result<ProjectDetail, SaveError> {
     let name = required_name(input)?;
     let tx = conn.unchecked_transaction()?;
@@ -159,13 +157,12 @@ pub fn create(conn: &Connection, input: &ProjectInput) -> Result<ProjectDetail, 
         rusqlite::params![name, slug, status_id, now, closed_at, input.deadline],
     )?;
     let id = tx.last_insert_rowid();
-    replace_repos(&tx, id, &input.repo_ids)?;
     tx.commit()?;
 
     Ok(get(conn, id)?)
 }
 
-/// Updates a project and replaces its repo links. Unlinking a repo never deletes it.
+/// Updates a project.
 /// If the project has epics or macros, its status is locked here: the one received is
 /// ignored and the current one is kept (it changes through propagation instead).
 pub fn update(conn: &Connection, id: i64, input: &ProjectInput) -> Result<ProjectDetail, SaveError> {
@@ -194,7 +191,6 @@ pub fn update(conn: &Connection, id: i64, input: &ProjectInput) -> Result<Projec
          WHERE id = ?7",
         rusqlite::params![name, slug, status_id, super::now(), closed_at, input.deadline, id],
     )?;
-    replace_repos(&tx, id, &input.repo_ids)?;
     tx.commit()?;
 
     Ok(get(conn, id)?)
@@ -234,15 +230,6 @@ fn closed_at_for(conn: &Connection, status_id: i64, current: Option<i64>) -> rus
     }
 }
 
-fn replace_repos(conn: &Connection, project_id: i64, repo_ids: &[i64]) -> rusqlite::Result<()> {
-    conn.execute("DELETE FROM project_repos WHERE project_id = ?1", [project_id])?;
-    let mut stmt = conn.prepare("INSERT OR IGNORE INTO project_repos (project_id, repo_id) VALUES (?1, ?2)")?;
-    for repo_id in repo_ids {
-        stmt.execute([project_id, *repo_id])?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,7 +241,6 @@ mod tests {
             slug: String::new(),
             status_id: None,
             deadline: None,
-            repo_ids: Vec::new(),
         }
     }
 
@@ -327,22 +313,18 @@ mod tests {
     }
 
     #[test]
-    fn replaces_repo_links_without_deleting_repos() {
+    fn catalog_counts_the_repos_of_each_project() {
         let conn = open_in_memory();
-        let a = repos::create(&conn, "https://example.com/a.git", None).unwrap();
-        let b = repos::create(&conn, "https://example.com/b.git", Some("C:/code/b")).unwrap();
-
-        let mut data = input("Avalon");
-        data.repo_ids = vec![a.id, b.id];
-        let project = create(&conn, &data).unwrap();
-        assert_eq!(project.repo_ids, vec![a.id, b.id]);
-
-        data.repo_ids = vec![b.id];
-        assert_eq!(update(&conn, project.id, &data).unwrap().repo_ids, vec![b.id]);
-        assert_eq!(repos::list(&conn).unwrap().len(), 2);
+        let avalon = create(&conn, &input("Avalon")).unwrap();
+        let other = create(&conn, &input("Other")).unwrap();
+        repos::create(&conn, avalon.id, "https://example.com/a.git", None).unwrap();
+        repos::create(&conn, avalon.id, "https://example.com/b.git", Some("C:/code/b")).unwrap();
+        repos::create(&conn, other.id, "https://example.com/c.git", None).unwrap();
 
         let catalog = list_catalog(&conn).unwrap();
-        assert_eq!(catalog[0].repo_count, 1);
+        assert_eq!(catalog[0].name, "Avalon");
+        assert_eq!(catalog[0].repo_count, 2);
         assert_eq!(catalog[0].status_name, "Triage");
+        assert_eq!(catalog[1].repo_count, 1);
     }
 }

@@ -1,4 +1,4 @@
-import { FormField } from "~/components/form/FormField";
+import { FormField } from "./FormField";
 import type { Status } from "~/lib/api/statuses";
 
 /** Status dropdown. Status names come from the database and are shown as they are. */

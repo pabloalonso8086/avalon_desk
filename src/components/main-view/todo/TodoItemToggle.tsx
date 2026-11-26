@@ -1,6 +1,6 @@
 import { useTranslation } from "~/i18n";
 
-/** Button that collapses or expands the lower items of a ToDo item. */
+/** Button that collapses or expands the lower items of a ToDo item. It does not select the item. */
 export function TodoItemToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
   const t = useTranslation("todoItemToggle");
   const label = expanded ? t("collapse") : t("expand");
@@ -11,7 +11,10 @@ export function TodoItemToggle({ expanded, onToggle }: { expanded: boolean; onTo
       aria-label={label}
       aria-expanded={expanded}
       title={label}
-      onClick={onToggle}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggle();
+      }}
     >
       {expanded ? "▾" : "▸"}
     </button>

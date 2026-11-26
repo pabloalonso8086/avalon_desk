@@ -24,7 +24,9 @@ pub struct AppSettings {
     /// Interface theme (e.g. `light`, `dark`). The frontend falls back to the default
     /// theme if it does not know this one.
     pub theme: String,
+    pub general: GeneralSettings,
     pub layout: LayoutSettings,
+    pub github: GithubSettings,
     /// Keys this version does not know. Kept so manual edits are never lost.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -34,7 +36,47 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             theme: DEFAULT_THEME.to_string(),
+            general: GeneralSettings::default(),
             layout: LayoutSettings::default(),
+            github: GithubSettings::default(),
+            extra: Map::new(),
+        }
+    }
+}
+
+/// "General" setting of the Settings view.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GeneralSettings {
+    /// Hide `main`, `develop` and `master` from the branch list of the item popup. On by default.
+    pub hide_main_branches: bool,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl Default for GeneralSettings {
+    fn default() -> Self {
+        Self {
+            hide_main_branches: true,
+            extra: Map::new(),
+        }
+    }
+}
+
+/// GitHub synchronization (`github_sync.rs`). Only editable in the file for now.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GithubSettings {
+    /// Minutes between two automatic synchronizations. 0: only at startup.
+    pub sync_interval_minutes: u32,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl Default for GithubSettings {
+    fn default() -> Self {
+        Self {
+            sync_interval_minutes: 15,
             extra: Map::new(),
         }
     }
@@ -44,8 +86,30 @@ impl Default for AppSettings {
 #[serde(default)]
 pub struct LayoutSettings {
     pub sidebar: PanelSize,
+    pub main_view: MainViewLayout,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// Side columns of the project view that can be shown or hidden from the title bar.
+/// One state for every project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MainViewLayout {
+    pub todo_visible: bool,
+    pub explorer_visible: bool,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl Default for MainViewLayout {
+    fn default() -> Self {
+        Self {
+            todo_visible: true,
+            explorer_visible: true,
+            extra: Map::new(),
+        }
+    }
 }
 
 /// Size of a resizable panel, in pixels.
@@ -128,6 +192,23 @@ impl Settings {
         settings.layout.sidebar.width = settings.layout.sidebar.clamp(width);
         write(&self.path, &settings)?;
         Ok(settings.layout.sidebar.clone())
+    }
+
+    /// Saves which side columns of the project view are visible.
+    pub fn set_main_view_panels(&self, todo_visible: bool, explorer_visible: bool) -> io::Result<MainViewLayout> {
+        let mut settings = self.lock();
+        settings.layout.main_view.todo_visible = todo_visible;
+        settings.layout.main_view.explorer_visible = explorer_visible;
+        write(&self.path, &settings)?;
+        Ok(settings.layout.main_view.clone())
+    }
+
+    /// Saves whether the main branches are hidden in the item popup and returns the stored value.
+    pub fn set_hide_main_branches(&self, hide: bool) -> io::Result<bool> {
+        let mut settings = self.lock();
+        settings.general.hide_main_branches = hide;
+        write(&self.path, &settings)?;
+        Ok(settings.general.hide_main_branches)
     }
 
     /// Saves the interface theme and returns the stored one.
@@ -234,6 +315,33 @@ mod tests {
 
         let saved: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved["theme"], "dark");
+    }
+
+    #[test]
+    fn saves_main_view_panels() {
+        let path = temp_dir("panels").join(SETTINGS_FILE);
+        let settings = Settings::load(path.clone()).unwrap();
+        let main_view = settings.get().layout.main_view;
+        assert!(main_view.todo_visible && main_view.explorer_visible);
+
+        let stored = settings.set_main_view_panels(false, true).unwrap();
+        assert!(!stored.todo_visible && stored.explorer_visible);
+
+        let saved: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(saved["layout"]["main_view"]["todo_visible"], false);
+        assert_eq!(saved["layout"]["main_view"]["explorer_visible"], true);
+    }
+
+    #[test]
+    fn saves_hide_main_branches() {
+        let path = temp_dir("general").join(SETTINGS_FILE);
+        let settings = Settings::load(path.clone()).unwrap();
+        assert!(settings.get().general.hide_main_branches);
+
+        assert!(!settings.set_hide_main_branches(false).unwrap());
+
+        let saved: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(saved["general"]["hide_main_branches"], false);
     }
 
     #[test]
