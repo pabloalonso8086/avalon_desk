@@ -22,6 +22,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/003_repos_belong_to_project.sql"),
     include_str!("../../migrations/004_github_sync.sql"),
     include_str!("../../migrations/005_github_accounts.sql"),
+    include_str!("../../migrations/006_faro_statuses.sql"),
 ];
 
 /// Opens (or creates) the database and applies pending migrations.
@@ -38,13 +39,33 @@ fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
 }
 
+/// Applies the pending migrations with foreign keys off, as SQLite recommends for table
+/// rebuilds: dropping the old table must not cascade to the rows that point to it. Each
+/// migration checks the foreign keys before committing.
 fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     let current: usize = conn.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))? as usize;
+    if current >= MIGRATIONS.len() {
+        return Ok(());
+    }
+    // It cannot change inside a transaction.
+    conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+    let result = apply_migrations(conn, current);
+    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    result
+}
 
+fn apply_migrations(conn: &mut Connection, current: usize) -> rusqlite::Result<()> {
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(current) {
         let version = index + 1;
         let tx = conn.transaction()?;
         tx.execute_batch(sql)?;
+        let broken: bool = tx.prepare("PRAGMA foreign_key_check")?.exists([])?;
+        if broken {
+            return Err(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY),
+                Some(format!("migration {version} breaks a foreign key")),
+            ));
+        }
         tx.execute_batch(&format!("PRAGMA user_version = {version};"))?;
         tx.commit()?;
     }

@@ -20,6 +20,21 @@ export async function syncGithub(projectId: number): Promise<void> {
   await invoke("github_sync", { projectId });
 }
 
+/** Result of the last synchronization of a project. `error` null: it went well. */
+export type GithubSyncResult = { project_id: number; error: string | null };
+
+/** Synchronization state of every project, kept by the backend. */
+export type GithubSyncState = { syncing: number[]; results: GithubSyncResult[] };
+
+/**
+ * Current synchronization state. Asked when the app starts, because the startup sync may
+ * end before the events are listened to. Outside Tauri, nothing synchronized.
+ */
+export async function getGithubSyncState(): Promise<GithubSyncState> {
+  if (!isTauri()) return { syncing: [], results: [] };
+  return invoke<GithubSyncState>("github_sync_state");
+}
+
 /** Listens to a synchronization event. Outside Tauri it never fires. */
 export async function onGithubSync(
   event: typeof GITHUB_SYNC_STARTED | typeof GITHUB_SYNC_FINISHED,

@@ -5,7 +5,8 @@ import { MenuItem } from "./MenuItem";
 import { TerminalMenuItemInfo } from "./TerminalMenuItemInfo";
 
 /**
- * One running terminal in the sidebar, in two lines: the repo name (user data) and the
+ * One running terminal in the sidebar, in two lines: the repo name followed by the macro
+ * that holds the lock of the repo (both user data), and the
  * state of Claude Code (if running) with the branch checked out in its folder. Clicking it
  * opens its project and shows it in the bottom panel of the minion. It is marked while
  * it is the terminal on screen.
@@ -25,7 +26,7 @@ export function TerminalMenuItem({ session }: { session: TerminalSession }) {
 
   return (
     <li title={session.cwd}>
-      <MenuItem label={session.name} active={active} onClick={open}>
+      <MenuItem label={`${session.name} · ${session.macroName}`} active={active} onClick={open}>
         <TerminalMenuItemInfo cwd={session.cwd} agent={agents[session.repoId]} />
       </MenuItem>
     </li>

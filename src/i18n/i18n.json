@@ -97,10 +97,23 @@
       }
     }
   },
+  "projectContextMenu": {
+    "languages": {
+      "en": {
+        "label": "Project options",
+        "refresh": "Refresh from GitHub"
+      },
+      "es": {
+        "label": "Opciones del proyecto",
+        "refresh": "Actualizar desde GitHub"
+      }
+    }
+  },
   "githubSyncButton": {
     "languages": {
       "en": {
-        "sync": "Sync with GitHub",
+        "pending": "Not synced with GitHub yet. Press to sync",
+        "synced": "Synced with GitHub. Press to sync again",
         "syncing": "Syncing with GitHub…",
         "error": "The last GitHub sync failed:",
         "ghNotFound": "GitHub sync needs the GitHub CLI (gh) installed and logged in (gh auth login)",
@@ -109,7 +122,8 @@
         "saml": "the organization requires SAML SSO: authorize GitHub CLI for it (github.com/settings/applications) or log in again with gh auth login."
       },
       "es": {
-        "sync": "Sincronizar con GitHub",
+        "pending": "Aún no se ha sincronizado con GitHub. Pulsa para sincronizar",
+        "synced": "Sincronizado con GitHub. Pulsa para volver a sincronizar",
         "syncing": "Sincronizando con GitHub…",
         "error": "La última sincronización con GitHub ha fallado:",
         "ghNotFound": "Para sincronizar con GitHub hace falta GitHub CLI (gh) instalado y con sesión iniciada (gh auth login)",
@@ -162,19 +176,23 @@
   "newTerminalButton": {
     "languages": {
       "en": {
-        "hint": "Open a terminal in the repository folder of the selected item",
-        "alreadyOpen": "This repository already has an open terminal",
-        "noItem": "Select an epic or a macro to open a terminal",
-        "noTask": "Tasks do not open terminals: select an epic or a macro",
-        "noRepo": "The item has no repository",
+        "hint": "Open a terminal in the repository folder of the selected macro",
+        "alreadyOpen": "This macro already has an open terminal",
+        "lockedBy": "The repository is locked by the terminal of the macro \"{macro}\"",
+        "noItem": "Select a macro to open a terminal",
+        "noEpic": "Epics do not open terminals: they group macros of several repositories. Select a macro",
+        "noTask": "Tasks do not open terminals: select their macro",
+        "noRepo": "The macro has no repository",
         "noPath": "The repository has no local folder"
       },
       "es": {
-        "hint": "Abrir una terminal en la carpeta del repositorio del ítem seleccionado",
-        "alreadyOpen": "Este repositorio ya tiene una terminal abierta",
-        "noItem": "Selecciona una épica o una macro para abrir una terminal",
-        "noTask": "Las tareas no abren terminales: selecciona una épica o una macro",
-        "noRepo": "El ítem no tiene repositorio",
+        "hint": "Abrir una terminal en la carpeta del repositorio de la macro seleccionada",
+        "alreadyOpen": "Esta macro ya tiene una terminal abierta",
+        "lockedBy": "El repositorio está bloqueado por la terminal de la macro \"{macro}\"",
+        "noItem": "Selecciona una macro para abrir una terminal",
+        "noEpic": "Las épicas no abren terminales: agrupan macros de varios repositorios. Selecciona una macro",
+        "noTask": "Las tareas no abren terminales: selecciona su macro",
+        "noRepo": "La macro no tiene repositorio",
         "noPath": "El repositorio no tiene carpeta local"
       }
     }
@@ -687,13 +705,15 @@
     "languages": {
       "en": {
         "title": "Files",
-        "noSelection": "Select an epic, macro or task to see the files of its repository.",
+        "noSelection": "Select a macro or task to see the files of its repository.",
+        "epic": "Epics have no repository: they group macros of several repositories. Select a macro to see its files.",
         "noRepo": "The selected item has no repository.",
         "noPath": "The repository of the selected item has no local folder."
       },
       "es": {
         "title": "Archivos",
-        "noSelection": "Selecciona una épica, macro o tarea para ver los archivos de su repositorio.",
+        "noSelection": "Selecciona una macro o tarea para ver los archivos de su repositorio.",
+        "epic": "Las épicas no tienen repositorio: agrupan macros de varios repositorios. Selecciona una macro para ver sus archivos.",
         "noRepo": "El ítem seleccionado no tiene repositorio.",
         "noPath": "El repositorio del ítem seleccionado no tiene carpeta local."
       }

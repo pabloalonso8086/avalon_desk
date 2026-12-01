@@ -19,7 +19,7 @@ Fuente: `initial_prompt.md`. Implementación actual: `src-tauri/migrations/`.
   - `notes/`: notas en Markdown.
   - `docs/`: **reservada** para futuros documentos adjuntos externos. No usar ese nombre para nada más.
 - Todos los documentos que genera la app son **Markdown (`.md`)**, salvo que se especifique lo contrario.
-- Los ítems **no se borran**, solo se cierran (*Done* o *Canceled*). Más adelante se valorará un purgador según la carga de la app.
+- Los ítems **no se borran**, solo se cierran (*Done*, *Published* o *Canceled*). Más adelante se valorará un purgador según la carga de la app.
 
 ## Configuración
 
@@ -78,7 +78,8 @@ Campos comunes más:
 | Campo | Tipo | Notas |
 |---|---|---|
 | `project_id` | INTEGER FK → `projects.id` | Obligatorio: una épica siempre pertenece a un proyecto |
-| `repo_id` | INTEGER FK → `repos.id` | Repo de la épica. Su `path` es la ruta de la terminal. Null si no tiene repo |
+
+Una épica **agrupa cambios** (macros) que tocan varios repositorios del proyecto, como en ClickUp. No tiene repositorio, rama, issue ni terminal propios: cada macro tiene los suyos. La migración `006_faro_statuses.sql` elimina el antiguo `epics.repo_id`.
 
 ### `macros`
 
@@ -89,12 +90,14 @@ Campos comunes más:
 | `project_id` | INTEGER FK → `projects.id` | Null si la macro depende de una épica |
 | `epic_id` | INTEGER FK → `epics.id` | Null si la macro depende directamente de un proyecto |
 | `branch` | TEXT | Rama del repositorio |
-| `issue` | TEXT | Issue del repositorio |
-| `repo_id` | INTEGER FK → `repos.id` | Repo al que pertenecen la rama y el issue |
+| `issue` | TEXT | Issue del cambio en el repositorio (`#N`). Ese issue es la propia macro, no una tarea (ver *Sincronización con GitHub*) |
+| `repo_id` | INTEGER FK → `repos.id` | Repo al que pertenecen la rama y el issue. Solo repos de su proyecto |
 | `branch_on_github` | INTEGER (0/1) | 1 cuando la rama se ha visto en GitHub. Solo estas macros se cierran si la rama desaparece de GitHub |
-| `github_issues` | INTEGER (0/1) | 1 en la macro *Issues* del repo, que agrupa los issues sin rama |
+| `github_issues` | INTEGER (0/1) | Obsoleto: marcaba la macro *Issues* de versiones anteriores, que agrupaba los issues sin rama. Ya no se crea; la sincronización ignora esas macros |
 
 Debe rellenarse exactamente uno de los dos campos, `project_id` o `epic_id`.
+
+Una macro es **un cambio en un único repositorio** (en Faro, un cambio con su issue y su rama `<tipo>/<N>-<slug>`). Un cambio que toca varios repositorios se reparte en una macro por repositorio, agrupadas en una épica.
 
 ### `tasks`
 
@@ -103,13 +106,13 @@ Campos comunes más:
 | Campo | Tipo | Notas |
 |---|---|---|
 | `macro_id` | INTEGER FK → `macros.id` | Obligatorio: una tarea solo depende de una macro |
-| `github_issue` | INTEGER | Número del issue de GitHub del que sale la tarea, en el repo de su macro. Null si no sale de un issue |
+| `github_issue` | INTEGER | Obsoleto: issue del que salía la tarea en versiones anteriores. Los issues ya no son tareas (un issue es una macro), así que la sincronización no lo rellena |
 
 Es el desglose más pequeño del trabajo. Su proyecto se obtiene a través de la jerarquía (macro → épica → proyecto, o macro → proyecto).
 
 Las tareas no tienen rama ni issue propios: los heredan de su macro.
 
-**Fuente de verdad:** las tareas que salen de un issue (`github_issue`) siguen a GitHub (ver *Sincronización con GitHub*). El resto sale de `tasks.md`: las tareas salen del fichero `tasks.md` del repositorio, en la rama de la macro (ver *Fichero tasks.md*). La tabla `tasks` es un espejo sincronizado que guarda lo que el fichero no tiene: `id`, `slug`, `status_id`, fechas, etiquetas y notas `task_<id>`.
+**Fuente de verdad:** las tareas salen de `tasks.md`, nunca de un issue (un issue es una macro, ver *Sincronización con GitHub*): salen del fichero `tasks.md` del repositorio, en la rama de la macro (ver *Fichero tasks.md*). La tabla `tasks` es un espejo sincronizado que guarda lo que el fichero no tiene: `id`, `slug`, `status_id`, fechas, etiquetas y notas `task_<id>`.
 
 ## Tablas auxiliares
 
@@ -149,26 +152,32 @@ Cuenta que usan todos los repos de un usuario u organización.
 
 ### `statuses`
 
-| Campo | Tipo |
-|---|---|
-| `id` | INTEGER PK autoincremental |
-| `name` | TEXT |
-| `description` | TEXT |
-| `priority` | INTEGER |
-
-Valores iniciales. El nombre y la descripción se guardan en inglés en la base de datos y **no se traducen**: no pasan por i18n y se muestran tal cual en cualquier idioma. La columna *Significado* de esta tabla es solo una referencia en castellano.
-
-| name | priority | Significado |
+| Campo | Tipo | Notas |
 |---|---|---|
-| Canceled | 0 | El trabajo o la propuesta se ha cancelado y no se desarrollará, al menos con los requisitos actuales |
-| Done | 10 | Desplegado, entregado y validado. Se cierra como terminado |
-| Testing | 12 | Desplegado y entregado al peticionario, pendiente de que confirme que hace lo pedido |
-| Deploy Requested | 15 | Trabajo hecho. PR solicitado y pendiente del aprobador |
-| Triage | 70 | Es una petición. No se ha iniciado ni se ha validado que se vaya a iniciar |
-| Backlog | 79 | Se hará, pero faltan requisitos, estimar horas o proponer fecha |
-| Paused | 80 | Pausado por decisión |
-| Blocked | 89 | Otro desarrollo o la respuesta de terceros impide avanzar |
-| In Progress | 99 | En curso |
+| `id` | INTEGER PK autoincremental | |
+| `name` | TEXT | |
+| `description` | TEXT | |
+| `priority` | INTEGER | Peso en la propagación hacia arriba (ver *Propagación de estados*) |
+| `position` | INTEGER | Orden en desplegables y leyendas: el ciclo de vida de un cambio. Migración `006_faro_statuses.sql` |
+
+El nombre y la descripción se guardan en inglés en la base de datos y **no se traducen**: no pasan por i18n y se muestran tal cual en cualquier idioma. La columna *Significado* de esta tabla es solo una referencia en castellano.
+
+Los estados siguen el flujo SDD con Faro (ver *Integración con Faro*). La columna *Origen* indica qué lo provoca en un repositorio con Faro.
+
+| position | name | priority | Significado | Origen |
+|---|---|---|---|---|
+| 1 | Triage | 70 | Petición o idea que se perfila en las notas. No se ha decidido iniciarla | Avalon (estado inicial) |
+| 2 | Backlog | 79 | Se hará: el issue existe y la spec se está redactando o espera aprobación | Avalon crea el issue con el harness (`asignar-tarea`) / proposal en `borrador` |
+| 3 | In Progress | 99 | Un revisor humano ha aprobado la spec y el cambio se está implementando | proposal `aprobada` |
+| 4 | Testing | 95 | Implementación terminada (todas las tareas `[x]`), en pruebas, sin PR | todas las tareas `[x]` o proposal `implementada` |
+| 5 | Deploy Requested | 90 | PR abierto contra `develop`, pendiente de revisión y merge | PR abierto de la rama |
+| 6 | Done | 10 | Integrado en `develop`. El issue se cierra. Cierra el ítem | rama fusionada / issue completado |
+| 7 | Published | 5 | Ha llegado a `main` (`/faro:publicar`) y el cambio está archivado. Cierra el ítem | cambio en `changes/archive/` |
+| 8 | Paused | 80 | Pausado por decisión | Manual |
+| 9 | Blocked | 89 | Otro desarrollo o la respuesta de terceros impide avanzar | Manual |
+| 10 | Canceled | 0 | Cancelado: no se desarrollará, al menos con los requisitos actuales. Cierra el ítem | Manual / issue *not planned* / rama borrada sin merge |
+
+Criterios de la prioridad: el trabajo activo pesa más que el que espera (*In Progress* > *Testing* > *Deploy Requested*); bloqueos y pausas quedan por encima de lo no iniciado, para que se vean en el superior; y los estados cerrados pesan lo mínimo (*Done* > *Published* > *Canceled*), así que un superior solo se cierra cuando se cierran todos sus hijos.
 
 ### `labels`
 
@@ -216,7 +225,7 @@ Un ítem nuevo también aplica estas reglas, así que puede reabrir el superior.
 
 #### Fechas de cierre
 
-- `closed_at` se rellena al pasar a *Done* o *Canceled*.
+- `closed_at` se rellena al pasar a *Done*, *Published* o *Canceled*.
 - Se vacía al pasar a cualquier otro estado (reapertura).
 - Se aplica a todos los ítems que cambian por la propagación.
 
@@ -244,13 +253,15 @@ Las notas importadas se **mueven** (no se copian). Si en la carpeta nueva ya exi
 
 ### Fichero `tasks.md`
 
-- Va **en el repositorio**: un `tasks.md` por rama, es decir, por macro (`macros.repo_id` → `repos.path`, en la rama `macros.branch`). **[P-12]**
+En los repositorios **con Faro**, `tasks.md` es de Faro y Avalon solo lo lee (ver *Integración con Faro*). Lo que sigue se aplica a los repositorios **sin Faro**.
+
+- Va **en el repositorio**: un `tasks.md` por rama, es decir, por macro (`macros.repo_id` → `repos.path`, en la rama `macros.branch`).
 - Ruta dentro del repositorio: `openspec/changes/<nombre_de_la_rama>/tasks.md`. Si la carpeta no existe, se crea junto con el fichero. En el nombre de la rama, cada `/` se sustituye por `_` (`feature/login` → `openspec/changes/feature_login/tasks.md`).
 - Macro sin rama: por ahora no se hace nada (ni checkout ni `tasks.md`).
 - La rama no se escribe a mano: se elige entre las ramas del repositorio asociado. Por eso una macro con rama siempre tiene `repo_id`.
 - Repositorio sin `path`: la terminal se deshabilita y, como no hay carpeta local, tampoco hay checkout ni sincronización de `tasks.md`. Sus tareas existen solo en la base de datos.
-- **Cambio de rama:** al entrar en una macro (o en cualquier ítem asociado a una rama), la app ejecuta `git checkout <branch>` en `repos.path`. Así el fichero se lee y se escribe siempre en la rama activa.
-- Lo genera Faro al crear la rama. Esta aplicación no usa Faro, pero se asegura de que exista: si en la rama no hay `tasks.md`, lo crea y hace commit para guardarlo.
+- **Cambio de rama:** al entrar en una macro, la app ejecuta `git checkout <branch>` en `repos.path`, salvo que el repositorio esté bloqueado por otra macro (ver *Bloqueo de repositorio*). Si el checkout falla (p. ej. por cambios sin commit), no se fuerza: se avisa y el fichero no se toca.
+- Si en la rama no hay `tasks.md`, Avalon lo crea y hace commit para guardarlo.
 - Formato: checklist Markdown.
 
   ```markdown
@@ -272,6 +283,34 @@ Las notas importadas se **mueven** (no se copian). Si en la carpeta nueva ya exi
   - `[x]` corresponde a *Done* en los dos sentidos: marcar `[x]` en el fichero pone la tarea en *Done* y propaga, y poner una tarea en *Done* desde la app escribe `[x]`. Si una tarea pasa a `[ ]` desde el fichero y estaba en *Done*, vuelve a *Triage*. Los demás estados solo existen en la base de datos y en el fichero se ven como `[ ]`.
 
 
+### Integración con Faro
+
+Faro es el harness SDD (plugin de Claude Code) con el que se trabajan los cambios, asistido por un FDE. **Avalon no genera specs ni decide las fases de Faro:** lanza sus comandos y refleja lo que Faro escribe en el repositorio y en GitHub.
+
+- **Detección:** un repositorio usa Faro si su `path` tiene `faro/ESTADO.md` (layout actual: cambios en `faro/gestion/cambios/changes/<slug>/`, registro en `faro/gestion/tareas/<N>.json`) o `ESTADO.md` y `gestion/` en la raíz (layout heredado: `gestion/cambios/changes/<slug>/`). Los cambios archivados están en `changes/archive/<slug>/`.
+- **Macro ↔ cambio:** la macro es el cambio cuyo `proposal.md` tiene en su frontmatter `issue: <N>`, con `N` el issue de la macro (`macros.issue`). Si la macro no tiene issue, se usa el número de su rama (`<tipo>/<N>-<slug>`).
+- **Harness sin IA:** Avalon ejecuta `node <installPath>/hooks/harness.js <comando>` en `repos.path`. `installPath` sale de `~/.claude/plugins/installed_plugins.json` (`faro@…`): la entrada `project` cuyo `projectPath` es el del repositorio o, si no hay, la `user`. Así se respeta la versión de Faro de cada repositorio.
+  - **Iniciar el cambio** (de *Triage* a *Backlog*): `asignar-tarea --tipo <tipo> --hito backlog …` crea el issue y Avalon guarda `#N` en `macros.issue`. Después, `rama <tipo> "<descripción>" --issue <N>` crea y publica la rama `<tipo>/<N>-<slug>` desde `develop`, y Avalon la guarda en `macros.branch`.
+  - Tras cada llamada se sincroniza el repositorio.
+- **Specs desde las notas:** los requisitos se toman en las notas de la macro (`macro_<id>.md`). Avalon se las pasa a Faro escribiendo en la terminal del repositorio `/faro:cambio @<ruta de la nota>`, solo si Claude Code espera órdenes (estado *idle* o *done*). Más adelante se podrán pasar varios ficheros. Faro crea el `proposal.md`, las specs y los ADR.
+- **Estado derivado** de cada macro: se calcula en cada sincronización a partir de Faro y GitHub, en este orden (gana el primero que se cumple):
+  1. Cambio archivado → *Published*.
+  2. Rama fusionada o issue completado → *Done*.
+  3. PR abierto de la rama → *Deploy Requested*.
+  4. `proposal.md` en `implementada` o todas las tareas `[x]` → *Testing*.
+  5. `proposal.md` en `aprobada` → *In Progress*.
+  6. Issue creado o `proposal.md` en `borrador` → *Backlog*.
+- El estado derivado se guarda aparte (`macros.derived_status_id`) y solo se aplica cuando cambia. Así, *Paused* y *Blocked*, que son manuales, no se pisan en cada sincronización: se mantienen hasta que Faro avanza de fase.
+- **`tasks.md` de Faro:** solo lectura. No existe hasta que se aprueba la spec. Cada `- [ ] T001 …` es una tarea, identificada por su `T###` (no por slug); `[P]` y `[US-n]` se quitan del nombre y los checkpoints no son tareas. `[x]` → *Done*; el resto conserva su estado. Avalon nunca escribe ni hace commit en un `tasks.md` de Faro.
+
+### Bloqueo de repositorio
+
+Para no mezclar cambios, **un repositorio solo puede tener una terminal**, y esa terminal es de la macro desde la que se abrió.
+
+- Mientras la terminal está abierta, el repositorio queda bloqueado para esa macro. Otra macro del mismo repositorio no puede abrir terminal (el tooltip dice qué macro lo tiene) ni hace `git checkout` al seleccionarla.
+- El bloqueo se libera al cerrar la terminal (al terminar su shell).
+- Más adelante se podrán usar *worktrees* para trabajar en paralelo en el mismo repositorio.
+
 ### Sincronización con GitHub
 
 GitHub es la fuente de verdad principal (ver *Fuente de verdad*). La app lee GitHub y actualiza la base de datos.
@@ -280,21 +319,32 @@ GitHub es la fuente de verdad principal (ver *Fuente de verdad*). La app lee Git
 - **Cuenta de cada repo:** la del repo (`repos.github_account_id`); si no tiene, la regla de su owner (`github_owner_rules`); si no, la cuenta por defecto. Sin ninguna, ese repo no se sincroniza y da el error `github_no_account`. El token de cada cuenta se pide una vez por sincronización (`gh auth token -u <login>`); si la cuenta no tiene sesión en `gh`, el error es `github_account_not_logged_in`. Las variables `GITHUB_TOKEN`/`GH_ENTERPRISE_TOKEN` del entorno se ignoran.
 - **Errores:** cada línea es `owner/repo (login): mensaje`, así que se sabe qué cuenta falló. Si GitHub exige SAML SSO, el mensaje empieza por `github_saml_required`.
 - **Repos:** solo los de `github.com` (`https://github.com/o/r(.git)`, `git@github.com:o/r.git`, `ssh://git@github.com/o/r.git`). El resto se ignora.
-- **Cuándo:** al arrancar la app, cada `github.sync_interval_minutes` minutos (`settings.json`) y al pulsar el icono de GitHub de un proyecto en el sidebar (solo ese proyecto). Solo corre una sincronización a la vez; las demás esperan.
+- **Cuándo** (en los dos sentidos: lo que se hace en Faro o en GitHub llega a Avalon sin refrescar a mano):
+  - Al arrancar la app y cada `github.sync_interval_minutes` minutos (`settings.json`), como red de seguridad.
+  - Al pulsar el icono de GitHub de un proyecto en el sidebar o *Refresh* en su menú contextual (solo ese proyecto).
+  - Al añadir un repositorio a un proyecto (solo ese proyecto, en segundo plano).
+  - Cuando Claude Code termina un turno en una terminal de Avalon (hook `Stop`): solo el repositorio de esa terminal.
+  - Cuando cambia la carpeta de gestión de Faro del repositorio (`faro/gestion/` o `gestion/`): solo ese repositorio.
+  - Después de cada llamada de Avalon al harness de Faro.
+  - Solo corre una sincronización a la vez; las demás esperan.
 - **Cómo:** cada repo se lee de GitHub sin bloquear la base de datos y luego se aplica en una sola transacción. Si falla la lectura de un repo, ese repo no cambia y se sigue con los demás.
-- **Ramas → macros:** cada rama de GitHub que no tenga macro (mismo `repo_id` y `branch`) se convierte en una macro del proyecto, sin épica, en *Triage*, con la rama como nombre. No se convierten la rama por defecto del repo ni `main`, `develop` y `master`.
-- **Issues → tareas:** cada issue abierto que no tenga tarea se convierte en una tarea en *Triage*, con el título del issue como nombre:
-  - Va a la macro de su rama: la rama vinculada al issue (*linked branch*) o la rama de un pull request que lo cierra, si esa rama tiene macro.
-  - Si no hay vínculo en GitHub, va a la rama que lleva su número en el nombre: `<número>-…` o `<prefijo>/<número>-…` (`feat/109-registro-url` → issue #109). Si encajan varias, la primera en orden alfabético. El vínculo de GitHub tiene prioridad.
-  - Si no tiene rama, va a la macro *Issues* del repo (`github_issues = 1`, sin rama), que se crea la primera vez que hace falta.
+Modelo de Faro: **un cambio = un issue = una rama = una macro**. Los issues nunca son tareas; las tareas de un cambio salen de su `tasks.md`.
+
+- **Orden:** primero los issues y luego las ramas, para que la rama nueva de un issue vaya a la macro del issue y no cree otra.
+- **Issues → macros:** cada issue abierto es una macro del repo:
+  - La que ya lo tiene: su número está en `macros.issue` (`#N`, `N` o la URL del issue).
+  - Si no, la macro sin issue cuya rama lleva su número (`<número>-…` o `<prefijo>/<número>-…`, `feat/109-registro-url` → #109; si encajan varias, la primera en orden alfabético).
+  - Si no, la macro sin issue de su rama: la rama vinculada en GitHub (*linked branch* o rama de un pull request que lo cierra) o, sin vínculo, la que lleva su número.
+  - Si no hay ninguna, se crea una macro del proyecto, sin épica, en *Backlog* (el cambio se hará), con el título del issue como nombre (o `#N` si está vacío), `issue = '#N'` y la rama del issue si la tiene.
+  - A la macro encontrada se le guarda `#N` si no tenía issue y, si no tenía rama, la rama del issue (si ninguna otra macro la tiene).
   - Los pull requests no son issues: no se importan. Los issues ya cerrados que Avalon no conoce tampoco.
-- **Cambios en GitHub** (se aplica la propagación de estados):
+- **Ramas → macros:** cada rama de GitHub que siga sin macro (mismo `repo_id` y `branch`) se convierte en una macro del proyecto, sin épica, en *Triage*, con la rama como nombre. No se convierten la rama por defecto del repo ni `main`, `develop` y `master`.
+- **Cambios en GitHub** (se aplica la propagación de estados). Cada macro se cierra por su cuenta:
   - Rama que desaparece: su macro pasa a *Done* si se fusionó un pull request suyo, o a *Canceled* si no. Solo afecta a macros cuya rama se vio en GitHub (`branch_on_github`), así que una rama solo local nunca cierra su macro.
-  - Issue cerrado: su tarea pasa a *Done* si se completó, o a *Canceled* si es *not planned*, duplicado o ya no existe.
-  - Issue reabierto: si su tarea estaba cerrada, vuelve a *Triage*.
-  - Título cambiado: se actualiza el nombre de la tarea.
-  - Issue que gana rama: si su tarea sigue en la macro *Issues*, se mueve a la macro de esa rama. Una tarea que está en otra macro (porque el usuario la movió o porque ya tenía rama) no se mueve: la ubicación manual se respeta.
-- **Lo que no se toca:** los estados abiertos, épicas, fechas límite, etiquetas y notas son de Avalon. Una macro ya existente no cambia de nombre.
+  - Issue cerrado: su macro pasa a *Done* si se completó, o a *Canceled* si es *not planned*, duplicado o ya no existe.
+  - Issue reabierto: si su macro estaba cerrada, vuelve a *Backlog*, salvo que se cerrase porque su rama desapareció (fusionada o borrada): entonces manda la rama.
+- **Macros *Issues* de versiones anteriores** (`github_issues = 1`): la sincronización las ignora y no crea más.
+- **Lo que no se toca:** los estados abiertos, épicas, fechas límite, etiquetas y notas son de Avalon. Una macro ya existente no cambia de nombre (tampoco si cambia el título de su issue).
 - Al terminar, el backend envía el evento `github-sync-finished` (con los errores por proyecto) y las vistas recargan sus ítems.
 
 ### Mover una macro
@@ -308,10 +358,10 @@ Una macro se puede mover a una épica de su mismo proyecto (arrastrándola en el
 
 ### Mover una tarea
 
-Una tarea se puede mover a otra macro de su mismo proyecto, arrastrándola en el ToDo. Así se asocia un issue a una macro.
+Una tarea se puede mover a otra macro de su mismo proyecto, arrastrándola en el ToDo.
 
 - Cambia `tasks.macro_id`. Moverla a una macro de otro proyecto da error (`item_move_other_project`).
-- Una tarea que viene de un issue (`github_issue`) solo se mueve a una macro del mismo repositorio, porque la sincronización la busca por repositorio y número de issue. Si no, da error (`item_move_other_repo`).
+- Una tarea con `github_issue` (de versiones anteriores) solo se mueve a una macro del mismo repositorio. Si no, da error (`item_move_other_repo`).
 - Los estados se recalculan igual que al mover una macro: la macro nueva como si la tarea se acabase de crear allí y la antigua como si hubiese perdido un hijo.
 
 ---
@@ -320,10 +370,7 @@ Una tarea se puede mover a otra macro de su mismo proyecto, arrastrándola en el
 
 ## Puntos pendientes de confirmar
 
-- **[P-12]** Detalles de `tasks.md` sin definir:
-  - Qué hacer si el checkout falla, por ejemplo porque hay cambios sin commit en la rama actual.
-  - Dos macros del mismo repositorio comparten la carpeta: al cambiar de rama por una, cambia también lo que ve la terminal abierta de la otra.
-  - Los dos primeros puntos (checkout fallido y carpeta compartida) dependen de cuánto se pueda interactuar con la consola (pendiente de investigar).
+Ninguno.
 
 ## Puntos resueltos
 
@@ -337,4 +384,6 @@ Una tarea se puede mover a otra macro de su mismo proyecto, arrastrándola en el
 - **[P-8]** El estado se llama `Deploy Requested` (en el texto original el nombre estaba partido entre dos columnas).
 - **[P-9]** Notas en `.md` con nombre `<item_type>_<id>.md`. Configuración en `settings.json` (o en la base de datos, según el ajuste). Al cambiar de carpeta, las notas se mueven y se pregunta en caso de conflicto. En `tasks.md`, las tareas se identifican por un slug en un comentario HTML.
 - **[P-10]** Regla de i18n unificada en un solo párrafo (ver `spec/views.md`). Se elimina la sección `statuses` de `i18n.json`, porque los estados no se traducen. El idioma elegido se guarda en `settings.json`.
-- **[P-11]** La terminal solo se abre desde épicas y macros, en la ruta de su repositorio (`epics.repo_id` / `macros.repo_id` → `repos.path`). `epics.repo_id` se añade en la migración 002. Sin repositorio con `path`, no se abre la terminal.
+- **[P-11]** La terminal solo se abre desde macros, en la ruta de su repositorio (`macros.repo_id` → `repos.path`). Las épicas ya no tienen repositorio: agrupan macros de varios repositorios (`epics.repo_id`, añadido en la migración 002, se elimina en la 006). Sin repositorio con `path`, no se abre la terminal.
+- **[P-12]** Checkout y carpeta compartida: un checkout que falla no se fuerza (se avisa y no se toca `tasks.md`). La carpeta compartida se resuelve con el *Bloqueo de repositorio*: una sola terminal por repositorio, de una sola macro, y sin checkout desde otras macros mientras esté abierta. Avalon puede escribir en la terminal (`/faro:cambio @nota`) porque la PTY es suya.
+- **[P-13]** Estados adaptados al flujo SDD con Faro: nuevo estado *Published*, columna `position` y nuevas prioridades y descripciones (migración `006_faro_statuses.sql`).

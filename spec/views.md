@@ -11,7 +11,7 @@ Fuente: `initial_prompt.md`. Modelo de datos: `spec/data-model.md`.
 - **i18n:** un único `src/i18n/i18n.json` organizado por componente.
   - Componente es cualquier elemento visible, por básico que sea: un botón, un label…
   - Cada componente tiene una sección `languages`, primero `en` y luego `es`, en variantes genéricas sin región.
-  - `i18n.json` solo contiene los textos de la arquitectura de la aplicación (etiquetas, botones, menús, mensajes). Nada de lo que se trae de GitHub ni de lo que el usuario añade a mano va a `i18n.json`: nombres de ítems, estados, notas, ramas, issues, repos y la macro *Issues* se guardan y se muestran tal como se importan o como los escribe el usuario, sin traducir.
+  - `i18n.json` solo contiene los textos de la arquitectura de la aplicación (etiquetas, botones, menús, mensajes). Nada de lo que se trae de GitHub ni de lo que el usuario añade a mano va a `i18n.json`: nombres de ítems, estados, notas, ramas, issues y repos se guardan y se muestran tal como se importan o como los escribe el usuario, sin traducir.
   - El idioma por defecto es el inglés. Si falta un texto en el idioma activo, se muestra en inglés.
   - El idioma elegido se guarda en `settings.json`.
 - **Estilos:** una única hoja global. Colores y fuentes siempre mediante variables de tema.
@@ -80,14 +80,18 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
      2. De momento, solo el icono `github-alt` (codicons), en el color del texto, si el proyecto tiene repositorios.
         - Es un botón: al pulsarlo sincroniza ese proyecto con GitHub (ver *Sincronización con GitHub* en `spec/data-model.md`), sin abrir el proyecto.
         - Mientras sincroniza, parpadea. El tooltip dice si está sincronizando o por qué falló la última sincronización.
-        - Si la última sincronización falló, se pinta en rojo. El tooltip traduce los códigos de error: repo sin cuenta (`github_no_account`, indica dónde asignarla), cuenta sin sesión en `gh` (`github_account_not_logged_in`) y organización con SAML SSO (`github_saml_required`, explica cómo autorizar GitHub CLI).
+        - Su color indica el resultado de la última sincronización desde que se abrió la app: amarillento (`--theme-color-warning`) si aún no se ha sincronizado, verde (`--theme-color-success`) si fue bien y rojo (`--theme-color-danger`) si falló.
+        - Si la última sincronización falló, El tooltip traduce los códigos de error: repo sin cuenta (`github_no_account`, indica dónde asignarla), cuenta sin sesión en `gh` (`github_account_not_logged_in`) y organización con SAML SSO (`github_saml_required`, explica cómo autorizar GitHub CLI).
+   - **Menú contextual propio:** en el sidebar nunca sale el menú nativo del botón derecho. Cada entrada que lo necesite abre el suyo (`ContextMenu`), con el botón derecho o la tecla de menú contextual; se cierra con Escape, con un clic fuera, al hacer scroll o al cambiar el tamaño de la ventana.
+     - Proyecto: **Refresh** (*Actualizar desde GitHub*) sincroniza el proyecto desde sus repos a local. Deshabilitado si no tiene repos o mientras sincroniza.
    - Al terminar una sincronización con GitHub, la vista del proyecto recarga sus ítems.
+   - El backend guarda el resultado de la última sincronización de cada proyecto; al arrancar, el frontend se lo pide, porque la sincronización de arranque puede acabar antes de que la vista escuche sus eventos.
    - Al añadir o quitar repositorios de un proyecto, el listado se recarga.
 3. **Terminales**: lista de las terminales en ejecución, para ver de un vistazo cuántas hay.
-   - Título "Terminales" con el icono `terminal` de codicons delante y, a la derecha, un botón `add` (codicons) que abre una terminal en la carpeta del repositorio del ítem seleccionado en la vista de proyecto activa (ver *Panel inferior: terminal*). Las terminales de repositorios distintos se acumulan en la lista. Deshabilitado si ese repositorio ya tiene una terminal abierta, fuera de una vista de proyecto, sin épica o macro seleccionada, sin repositorio o sin `path` (el tooltip dice por qué).
+   - Título "Terminales" con el icono `terminal` de codicons delante y, a la derecha, un botón `add` (codicons) que abre una terminal en la carpeta del repositorio del ítem seleccionado en la vista de proyecto activa (ver *Panel inferior: terminal*). Las terminales de repositorios distintos se acumulan en la lista. Deshabilitado si ese repositorio ya tiene una terminal abierta (de esa macro o de otra: el tooltip dice cuál la tiene, ver *Bloqueo de repositorio* en `spec/data-model.md`), fuera de una vista de proyecto, sin macro seleccionada, sin repositorio o sin `path` (el tooltip dice por qué).
    - Cada terminal se llama como el final de la URL de su repositorio, sin `.git` (`https://github.com/org/avalon.git` → `avalon`). Si no se puede leer la URL, se usa el nombre de la carpeta.
    - Cada terminal ocupa dos líneas, alineadas a la izquierda y sin espacios propios:
-     1. Su nombre.
+     1. Su nombre, seguido del nombre de la macro que la abrió (la que tiene bloqueado el repositorio).
      2. El estado de Claude Code, si se está ejecutando en esa terminal, seguido de la rama activa (checked out) en la carpeta de la terminal. Si HEAD está separado, el aviso "HEAD separado". Sin texto de rama fuera de un repositorio git. La rama se relee cada pocos segundos y al volver el foco a la ventana, para reflejar los `checkout` hechos en la terminal.
    - **Estado de Claude Code** (icono de codicons en el color del texto; el tooltip lo dice con palabras):
      - `sparkle`: listo, sesión abierta sin petición todavía.
@@ -127,7 +131,7 @@ Primera entrada del menú y ajuste seleccionado al abrir *Ajustes*. Se guarda en
 
 Tercera entrada del menú. Se guarda en `settings.json` (`general`). Cada opción se guarda al cambiarla.
 
-- Check "Ocultar ramas principales (main, develop, master)" (`general.hide_main_branches`), marcado por defecto. Marcado, el desplegable de ramas del popup de épicas y macros no muestra `main`, `develop` ni `master` (sin distinguir mayúsculas), así que no se pueden elegir. Si el ítem ya tenía una de ellas, se conserva como opción para no perderla.
+- Check "Ocultar ramas principales (main, develop, master)" (`general.hide_main_branches`), marcado por defecto. Marcado, el desplegable de ramas del popup de macros no muestra `main`, `develop` ni `master` (sin distinguir mayúsculas), así que no se pueden elegir. Si el ítem ya tenía una de ellas, se conserva como opción para no perderla.
 
 ### Ajuste "Projects"
 
@@ -137,7 +141,7 @@ Se guarda en la base de datos (`projects`, `repos`).
 
 - **Nombre:** obligatorio. El botón de guardar está deshabilitado mientras esté vacío.
 - **Slug:** se genera a partir del nombre mientras no se edite a mano. Es editable. Al guardar, el backend lo normaliza y lo hace único con `_2`, `_3`… Si se deja vacío, se genera del nombre.
-- **Estado:** desplegable con todos los estados. Por defecto, `Triage`. Si el proyecto tiene épicas o macros, el desplegable está bloqueado y muestra un aviso: su estado solo cambia por propagación. El backend también lo impone e ignora el estado recibido. Al pasar a `Done` o `Canceled` se rellena `closed_at`; con cualquier otro estado se vacía. La propagación a ítems inferiores se aplicará cuando existan épicas y macros.
+- **Estado:** desplegable con todos los estados. Por defecto, `Triage`. Si el proyecto tiene épicas o macros, el desplegable está bloqueado y muestra un aviso: su estado solo cambia por propagación. El backend también lo impone e ignora el estado recibido. Al pasar a `Done`, `Published` o `Canceled` se rellena `closed_at`; con cualquier otro estado se vacía. La propagación a ítems inferiores se aplicará cuando existan épicas y macros.
 - **Fecha límite:** opcional, vacía por defecto. Se guarda como Unix segundos a las 00:00 locales.
 - **Repositorios:** cada repositorio pertenece a un único proyecto, así que solo se listan los del proyecto que se edita.
   - Un proyecto nuevo no tiene repositorios: la sección muestra un aviso hasta que se pulsa "Crear".
@@ -181,7 +185,7 @@ Listado de las épicas, macros y tareas del proyecto.
 
 - Cada ítem lleva anidados los ítems inferiores que tiene asociados.
 - La sangría depende del **tipo**, no del anidamiento: épicas sin sangría, macros un nivel y tareas dos, tengan ítem superior o no (una macro sin épica va igual de sangrada que una dentro de una épica). Así, aun con todo plegado, la sangría muestra de un vistazo el alcance de cada ítem: cuanto más alto en la jerarquía, mayor alcance.
-- Cada ítem ocupa dos líneas: en la primera, el botón de plegar/expandir, el tipo y el nombre; en la segunda, a la izquierda el nombre de su repositorio si tiene uno (el mismo que muestra su terminal: final de la URL sin `.git` o, si no, el nombre de la carpeta; las tareas usan el de su macro) y el estado alineado a la derecha.
+- Cada ítem ocupa dos líneas: en la primera, el botón de plegar/expandir, el tipo y el nombre; en la segunda, a la izquierda el nombre de su repositorio si tiene uno (el mismo que muestra su terminal: final de la URL sin `.git` o, si no, el nombre de la carpeta; las tareas usan el de su macro; las épicas no tienen repositorio) y el estado alineado a la derecha.
 - Los ítems con hijos se pueden plegar y expandir.
 - Al pulsar un ítem, queda seleccionado (también con Enter o Espacio). La selección es el **ítem en curso**: decide qué muestra el explorador de archivos, qué aparece en el centro de la barra de título y dónde se agregan los ítems nuevos. Sin selección, el ítem en curso es el proyecto. Plegar o expandir no selecciona.
 - Pulsar el proyecto en el menú lateral o en la barra de título lo deja como ítem en curso (quita la selección del ToDo).
@@ -189,7 +193,7 @@ Listado de las épicas, macros y tareas del proyecto.
 
 **Arrastrar elementos:** un elemento se arrastra con el ratón y se suelta sobre su nuevo superior del mismo proyecto:
 - Una macro sobre una épica (se mueve con sus tareas).
-- Una tarea sobre una macro (así se asocia un issue a una macro). Una tarea de un issue de GitHub solo va a macros de su repositorio.
+- Una tarea sobre una macro.
 - Las épicas no se arrastran (solo pueden colgar del proyecto). Las tareas no reciben elementos: son el final de la jerarquía.
 - Solo se suelta sobre la fila de un superior válido en el que aún no esté. El elemento arrastrado se ve semitransparente y el destino se marca con el color de acento.
 - Al soltar se guarda en el momento y el ToDo se recarga con el elemento seleccionado. Si falla, el error se muestra bajo la barra del ToDo.
@@ -212,7 +216,7 @@ Cada botón abre el popup en modo creación; el ítem nuevo se asocia al ítem e
 
 Columna derecha de `main_view`. Muestra los archivos de la carpeta local del repositorio del ítem seleccionado en el ToDo (`repos.path`). Una tarea usa el repositorio de su macro.
 
-- Sin ítem seleccionado, sin repositorio o con un repositorio sin `path`, muestra un aviso.
+- Sin ítem seleccionado, con una épica (no tiene repositorio: agrupa macros de varios), sin repositorio o con un repositorio sin `path`, muestra un aviso.
 - Carpetas primero y después archivos, ordenados por nombre sin distinguir mayúsculas. `.git` no se muestra.
 - Las carpetas se pliegan y expanden. Su contenido se lee al expandirlas, un nivel cada vez.
 - **Iconos:** set completo de *Catppuccin Icons* (`@iconify-json/catppuccin`, MIT), con las mismas asociaciones que su tema de VS Code: por nombre de archivo (`package.json`), por extensión (la más larga primero: `d.ts` antes que `ts`) y por nombre de carpeta (`src`, `docs`…, abierta o cerrada). Sin coincidencia, icono genérico de archivo o carpeta. El mapa se genera con `scripts/generate-file-icon-map.mjs` desde el repositorio oficial; su licencia está en `src/lib/file-icons/LICENSE`.
@@ -227,11 +231,11 @@ Popup modal para crear o editar épicas, macros y tareas (los proyectos se edita
 - El nombre y el slug (el slug sigue al nombre hasta que se edita a mano).
 - El estado, con un desplegable de la tabla `statuses`. Al crear, "Triage".
 - La fecha límite.
-- **Épicas y macros:** el repositorio, elegido solo entre los del proyecto (`repos.project_id`, en *Ajustes > Projects*). El backend rechaza un repositorio de otro proyecto. Al crear se propone el del ítem superior o, si el proyecto tiene uno solo, ese.
+- **Solo macros:** el repositorio, elegido solo entre los del proyecto (`repos.project_id`, en *Ajustes > Projects*). El backend rechaza un repositorio de otro proyecto. Al crear, si el proyecto tiene uno solo, se propone ese. Las épicas no tienen repositorio: agrupan macros de varios repositorios.
 - **Solo macros:** la rama, elegida en un desplegable con las ramas locales y remotas del repositorio (se listan con git en su carpeta local; las solo remotas se marcan). Si está activo *Ajustes > General > Ocultar ramas principales*, no aparecen `main`, `develop` ni `master`. Sin repositorio o sin carpeta local, el desplegable está deshabilitado. Cambiar de repositorio vacía la rama. El issue es texto libre.
 - Las tareas no tienen repositorio, rama ni issue propios: usan los de su macro.
 - **Épica de una macro** (al editar una macro): se muestra su épica, de solo lectura. Si no tiene, aparece "Sin épica" y el botón "Crear épica", que abre un segundo popup encima para crear la épica:
-  - La épica nueva parte del estado y el repositorio de la macro.
+  - La épica nueva parte del estado de la macro.
   - Al crearla, la macro queda dentro de ella en el momento (una sola transacción), sin pulsar "Actualizar". El popup de la macro sigue abierto con sus cambios sin guardar, y ya muestra la épica. El ToDo se recarga.
 
 **Pendiente:** crear una tarea a mano la añadirá también al `tasks.md` de la rama de su macro (ver `spec/data-model.md`). De momento no se sincroniza.
@@ -254,12 +258,12 @@ Dos paneles apilados en vertical, separados por una barra que se arrastra para c
 ### Panel inferior: terminal
 
 - Emulador de consola.
-- **Solo se abre desde épicas y macros.** Los proyectos y las tareas nunca abren terminal.
-- Se abre en la ruta local del repositorio del ítem (`epics.repo_id` / `macros.repo_id` → `repos.path`).
-- Si el ítem no tiene repositorio, no se abre la terminal. Si su repositorio no tiene `path`, la terminal aparece deshabilitada.
+- **Solo se abre desde macros.** Los proyectos, las épicas y las tareas nunca abren terminal.
+- Se abre en la ruta local del repositorio de la macro (`macros.repo_id` → `repos.path`).
+- Si la macro no tiene repositorio, no se abre la terminal. Si su repositorio no tiene `path`, la terminal aparece deshabilitada.
 - Sigue viva mientras la vista del proyecto esté en memoria (ver *Persistencia*).
 - Shell: PowerShell (`powershell.exe`). Emulador: xterm.js, con los colores del tema (`--theme-color-terminal-*`).
 - Se abre con el botón `add` de *Terminales* en el sidebar y pertenece al proyecto desde el que se abrió: se muestra en el minion de ese proyecto.
-- **Una terminal por repositorio:** cada terminal está asociada a un repositorio y los ítems de ese repositorio la comparten. Con varios repositorios se puede abrir una terminal en cada uno. Al seleccionar una épica o macro, se muestra la terminal de su repositorio si existe; si no, el panel sigue mostrando la última. Las demás siguen vivas, ocultas.
+- **Una terminal por repositorio, de una macro:** cada terminal está asociada a un repositorio y a la macro que la abrió, que bloquea el repositorio hasta que se cierra (ver *Bloqueo de repositorio* en `spec/data-model.md`). Con varios repositorios se puede abrir una terminal en cada uno. Al seleccionar una macro, se muestra la terminal de su repositorio si existe; si no, el panel sigue mostrando la última. Las demás siguen vivas, ocultas.
 - Si el shell termina (p. ej. `exit`), la terminal se cierra, desaparece de la lista del sidebar y el botón `add` vuelve a abrir una nueva.
 - El alto se ajusta con el separador y no se guarda (280 px, entre 100 y 900).

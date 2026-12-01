@@ -43,11 +43,16 @@
   --theme-color-input-focus-border: #6d28d9;
   --theme-color-danger: #cf222e;
   --theme-color-success: #1a7f37;
+  --theme-color-warning: #9a6700;
 
   /* Popups (modal dialogs) */
   --theme-color-dialog-bg: #ffffff;
   --theme-color-dialog-border: #d0d7de;
   --theme-color-dialog-backdrop: rgba(31, 35, 40, 0.45);
+
+  /* Context menus */
+  --theme-color-context-menu-bg: #ffffff;
+  --theme-color-context-menu-border: #d0d7de;
 
   /* Buttons */
   --theme-color-button-bg: #6d28d9;

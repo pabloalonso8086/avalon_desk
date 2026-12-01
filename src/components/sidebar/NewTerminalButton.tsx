@@ -8,9 +8,10 @@ import { folderName, repoDisplayName } from "~/lib/repoName";
 
 /**
  * "+" next to the "Terminals" title: opens a terminal in the local folder of the repo of
- * the selected epic or macro, in the active project view. One terminal per repository:
- * disabled if that repository already has one, and in the other cases where it cannot
- * open (the tooltip says why).
+ * the selected macro, in the active project view. Only macros open terminals. One
+ * terminal per repository, owned by the macro that opened it: disabled if that repository
+ * already has one (the tooltip names the macro that holds it), and in the other cases
+ * where it cannot open (the tooltip says why).
  */
 export function NewTerminalButton() {
   const t = useTranslation("newTerminalButton");
@@ -24,18 +25,20 @@ export function NewTerminalButton() {
   const item = inProject ? location?.item ?? null : null;
   const cwd = item?.repoPath ?? null;
   const repoId = item?.repoId ?? null;
-  const alreadyOpen = repoId !== null && terminals.some((session) => session.repoId === repoId);
+  const holder = repoId === null ? null : terminals.find((session) => session.repoId === repoId) ?? null;
 
   let hint = t("hint");
   if (!item) hint = t("noItem");
+  else if (item.type === "epic") hint = t("noEpic");
   else if (item.type === "task") hint = t("noTask");
   else if (repoId === null) hint = t("noRepo");
   else if (!cwd) hint = t("noPath");
-  else if (alreadyOpen) hint = t("alreadyOpen");
-  const enabled = Boolean(location && item && item.type !== "task" && repoId !== null && cwd && !alreadyOpen);
+  else if (holder && holder.macroId === item.id) hint = t("alreadyOpen");
+  else if (holder) hint = t("lockedBy").replace("{macro}", holder.macroName);
+  const enabled = Boolean(location && item?.type === "macro" && repoId !== null && cwd && !holder);
 
   async function openTerminal() {
-    if (!location || !item || repoId === null || !cwd || alreadyOpen) return;
+    if (!location || item?.type !== "macro" || repoId === null || !cwd || holder) return;
     const projectId = location.projectId;
     let name = folderName(cwd);
     try {
@@ -44,7 +47,7 @@ export function NewTerminalButton() {
     } catch {
       // Without the URL the folder name is used.
     }
-    open({ repoId, cwd, name, projectId });
+    open({ repoId, macroId: item.id, macroName: item.name, cwd, name, projectId });
     void navigate({ to: "/projects/$projectId", params: { projectId: String(projectId) } });
   }
 

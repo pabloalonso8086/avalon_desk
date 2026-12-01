@@ -72,6 +72,7 @@ pub fn run() {
             commands::list_branches,
             commands::current_branch,
             commands::github_sync,
+            commands::github_sync_state,
             commands::list_github_accounts,
             commands::list_gh_logins,
             commands::open_gh_login,

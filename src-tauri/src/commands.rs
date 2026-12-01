@@ -91,9 +91,11 @@ pub fn list_repos(db: State<'_, Database>, project_id: i64) -> Result<Vec<Repo>,
     repos::list(&conn, project_id).map_err(to_message)
 }
 
-/// Creates a repo of a project (a repo cannot exist without project).
+/// Creates a repo of a project (a repo cannot exist without project) and then
+/// synchronizes the project with GitHub in the background.
 #[tauri::command]
 pub fn create_repo(
+    app: AppHandle,
     db: State<'_, Database>,
     project_id: i64,
     url: String,
@@ -104,8 +106,12 @@ pub fn create_repo(
         return Err(ERROR_REPO_URL_REQUIRED.to_string());
     }
     let path = optional_text(path);
-    let conn = db.0.lock().map_err(to_message)?;
-    repos::create(&conn, project_id, url, path.as_deref()).map_err(to_message)
+    let repo = {
+        let conn = db.0.lock().map_err(to_message)?;
+        repos::create(&conn, project_id, url, path.as_deref()).map_err(to_message)?
+    };
+    crate::github_sync::sync_in_background(app, project_id);
+    Ok(repo)
 }
 
 /// Changes the local path of a repo.
@@ -247,6 +253,12 @@ pub async fn github_sync(app: AppHandle, project_id: i64) -> Result<(), String> 
     tauri::async_runtime::spawn_blocking(move || crate::github_sync::sync(&app, Some(project_id)))
         .await
         .map_err(to_message)?
+}
+
+/// Synchronization state of every project: running now and result of the last one.
+#[tauri::command]
+pub fn github_sync_state(app: AppHandle) -> crate::github_sync::SyncState {
+    crate::github_sync::state(&app)
 }
 
 /// GitHub accounts of Avalon (only their logins: the tokens stay in `gh`).

@@ -33,7 +33,8 @@ pub struct MacroNode {
     pub tasks: Vec<TaskNode>,
 }
 
-/// Epic of the project, with its macros.
+/// Epic of the project, with its macros. It groups changes of several repos, so it has
+/// no repo of its own.
 #[derive(Debug, Serialize)]
 pub struct EpicNode {
     pub id: i64,
@@ -42,9 +43,6 @@ pub struct EpicNode {
     pub status_id: i64,
     pub status_name: String,
     pub deadline: Option<i64>,
-    pub repo_id: Option<i64>,
-    /// Local folder of its repo (`repos.path`). Null without repo or without path.
-    pub repo_path: Option<String>,
     pub macros: Vec<MacroNode>,
 }
 
@@ -105,10 +103,9 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
     }
 
     let mut stmt = conn.prepare(
-        "SELECT e.id, e.name, e.slug, e.status_id, s.name, e.deadline, e.repo_id, r.path
+        "SELECT e.id, e.name, e.slug, e.status_id, s.name, e.deadline
          FROM epics e
          JOIN statuses s ON s.id = e.status_id
-         LEFT JOIN repos r ON r.id = e.repo_id
          WHERE e.project_id = ?1
          ORDER BY e.id",
     )?;
@@ -123,8 +120,6 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
             status_id: row.get(3)?,
             status_name: row.get(4)?,
             deadline: row.get(5)?,
-            repo_id: row.get(6)?,
-            repo_path: row.get(7)?,
             macros: macros_by_epic.remove(&id).unwrap_or_default(),
         });
     }
@@ -255,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn includes_the_repo_path_of_epics_and_macros() {
+    fn includes_the_repo_path_of_macros() {
         let conn = open_in_memory();
         let project = insert_project(&conn, "p");
         conn.execute(
@@ -269,17 +264,19 @@ mod tests {
         let repo_without_path = conn.last_insert_rowid();
 
         let epic = insert_epic(&conn, "epic", project);
-        conn.execute("UPDATE epics SET repo_id = ?1 WHERE id = ?2", params![repo_with_path, epic])
+        let with_path = insert_macro(&conn, "macro-with-path", None, Some(epic));
+        let without_path = insert_macro(&conn, "macro-without-path", None, Some(epic));
+        conn.execute("UPDATE macros SET repo_id = ?1 WHERE id = ?2", params![repo_with_path, with_path])
             .unwrap();
-        let in_epic = insert_macro(&conn, "macro-in-epic", None, Some(epic));
-        conn.execute("UPDATE macros SET repo_id = ?1 WHERE id = ?2", params![repo_without_path, in_epic])
+        conn.execute("UPDATE macros SET repo_id = ?1 WHERE id = ?2", params![repo_without_path, without_path])
             .unwrap();
         insert_macro(&conn, "macro-without-repo", Some(project), None);
 
         let tree = project_tree(&conn, project).unwrap();
-        assert_eq!(tree.epics[0].repo_path.as_deref(), Some("C:/repos/a"));
-        assert_eq!(tree.epics[0].macros[0].repo_id, Some(repo_without_path));
-        assert_eq!(tree.epics[0].macros[0].repo_path, None);
+        // An epic groups macros of several repos.
+        assert_eq!(tree.epics[0].macros[0].repo_path.as_deref(), Some("C:/repos/a"));
+        assert_eq!(tree.epics[0].macros[1].repo_id, Some(repo_without_path));
+        assert_eq!(tree.epics[0].macros[1].repo_path, None);
         assert_eq!(tree.macros[0].repo_id, None);
         assert_eq!(tree.macros[0].repo_path, None);
     }

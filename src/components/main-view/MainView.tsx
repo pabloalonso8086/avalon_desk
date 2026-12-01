@@ -58,7 +58,15 @@ export function MainView({ projectId, active }: { projectId: number; active: boo
       projectId,
       projectName: state.projectName,
       segments: path.map((node) => ({ key: node.key, type: node.type, name: node.name })),
-      item: selected ? { type: selected.type, repoId: selected.repo_id, repoPath: selected.repo_path } : null,
+      item: selected
+        ? {
+            type: selected.type,
+            id: selected.id,
+            name: selected.name,
+            repoId: selected.repo_id,
+            repoPath: selected.repo_path,
+          }
+        : null,
       select: setSelectedKey,
     });
   }, [active, state, path, selected, projectId, publishLocation]);

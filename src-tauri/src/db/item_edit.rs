@@ -17,7 +17,7 @@ pub const ERROR_INVALID_PARENT: &str = "item_invalid_parent";
 pub const ERROR_NOT_EDITABLE: &str = "item_not_editable";
 /// A macro with a branch always has a repo.
 pub const ERROR_BRANCH_REQUIRES_REPO: &str = "macro_branch_requires_repo";
-/// Epics and macros can only use repos of their own project.
+/// Macros can only use repos of their own project.
 pub const ERROR_REPO_NOT_IN_PROJECT: &str = "item_repo_not_in_project";
 /// A macro can only be moved to an epic of its own project.
 pub const ERROR_MOVE_OTHER_PROJECT: &str = "item_move_other_project";
@@ -36,7 +36,7 @@ pub struct ItemDetail {
     pub updated_at: i64,
     pub closed_at: Option<i64>,
     pub deadline: Option<i64>,
-    /// Epics and macros. Always null for tasks: they use their macro's.
+    /// Macros only. Epics group macros of several repos; tasks use their macro's.
     pub repo_id: Option<i64>,
     /// Macros only.
     pub branch: Option<String>,
@@ -114,7 +114,7 @@ pub fn get(conn: &Connection, item: ItemRef) -> Result<ItemDetail, ItemError> {
     let sql = match item.kind {
         ItemKind::Epic => {
             "SELECT id, name, slug, status_id, created_at, updated_at, closed_at, deadline,
-                    repo_id, NULL, NULL, project_id, NULL, NULL
+                    NULL, NULL, NULL, project_id, NULL, NULL
              FROM epics WHERE id = ?1"
         }
         ItemKind::Macro => {
@@ -192,10 +192,9 @@ pub(crate) fn insert(tx: &Connection, kind: ItemKind, parent: ItemRef, input: &I
 
     match kind {
         ItemKind::Epic => tx.execute(
-            "INSERT INTO epics (name, slug, status_id, created_at, updated_at, closed_at, deadline,
-                                project_id, repo_id)
-             VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8)",
-            params![name, slug, status_id, now, closed_at, input.deadline, parent.id, extra.repo_id],
+            "INSERT INTO epics (name, slug, status_id, created_at, updated_at, closed_at, deadline, project_id)
+             VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)",
+            params![name, slug, status_id, now, closed_at, input.deadline, parent.id],
         )?,
         ItemKind::Macro => {
             let (project_id, epic_id) = match parent.kind {
@@ -253,17 +252,12 @@ pub fn update(conn: &Connection, item: ItemRef, input: &ItemInput) -> Result<Ite
         ),
         params![name, slug, input.deadline, super::now(), item.id],
     )?;
-    match item.kind {
-        ItemKind::Epic => tx.execute(
-            "UPDATE epics SET repo_id = ?1 WHERE id = ?2",
-            params![extra.repo_id, item.id],
-        )?,
-        ItemKind::Macro => tx.execute(
+    if item.kind == ItemKind::Macro {
+        tx.execute(
             "UPDATE macros SET repo_id = ?1, branch = ?2, issue = ?3 WHERE id = ?4",
             params![extra.repo_id, extra.branch, extra.issue, item.id],
-        )?,
-        _ => 0,
-    };
+        )?;
+    }
     if let Some(status_id) = input.status_id {
         if status_id != current_status {
             propagation::change_status(&tx, item, status_id)?;
@@ -320,11 +314,6 @@ fn clean_text(value: &Option<String>) -> Option<String> {
 
 fn extra_fields(kind: ItemKind, input: &ItemInput) -> Result<ExtraFields, ItemError> {
     match kind {
-        ItemKind::Epic => Ok(ExtraFields {
-            repo_id: input.repo_id,
-            branch: None,
-            issue: None,
-        }),
         ItemKind::Macro => {
             let branch = clean_text(&input.branch);
             if branch.is_some() && input.repo_id.is_none() {
@@ -455,28 +444,35 @@ mod tests {
         let foreign = repos::create(&conn, other.id, "https://example.com/other.git", None).unwrap();
         let own = repos::create(&conn, project.id, "https://example.com/own.git", None).unwrap();
 
-        let mut data = input("Epic");
+        let epic = create(&conn, ItemKind::Epic, project, &input("Epic")).unwrap();
+        let mut data = input("Macro");
         data.repo_id = Some(foreign.id);
         assert!(matches!(
-            create(&conn, ItemKind::Epic, project, &data),
+            create(&conn, ItemKind::Macro, reference(&epic), &data),
             Err(ItemError::RepoNotInProject)
         ));
 
         data.repo_id = Some(own.id);
-        let epic = create(&conn, ItemKind::Epic, project, &data).unwrap();
-        let mut in_epic = input("Macro");
-        in_epic.repo_id = Some(foreign.id);
-        assert!(matches!(
-            create(&conn, ItemKind::Macro, reference(&epic), &in_epic),
-            Err(ItemError::RepoNotInProject)
-        ));
-
+        let created = create(&conn, ItemKind::Macro, reference(&epic), &data).unwrap();
         data.repo_id = Some(foreign.id);
-        data.slug = epic.slug.clone();
+        data.slug = created.slug.clone();
         assert!(matches!(
-            update(&conn, reference(&epic), &data),
+            update(&conn, reference(&created), &data),
             Err(ItemError::RepoNotInProject)
         ));
+    }
+
+    #[test]
+    fn epics_have_no_repo() {
+        let conn = open_in_memory();
+        let project = project(&conn);
+        let repo = repos::create(&conn, project.id, "https://example.com/a.git", None).unwrap();
+        let mut data = input("Epic");
+        data.repo_id = Some(repo.id);
+        let epic = create(&conn, ItemKind::Epic, project, &data).unwrap();
+        assert_eq!(epic.repo_id, None);
+        data.slug = epic.slug.clone();
+        assert_eq!(update(&conn, reference(&epic), &data).unwrap().repo_id, None);
     }
 
     #[test]

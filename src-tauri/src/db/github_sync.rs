@@ -2,18 +2,23 @@
 //! con GitHub"). GitHub is the main source of truth for branches and issues; the database
 //! complements them (status, epics, deadlines, notes...).
 //!
-//! - Each branch becomes a macro of the repo's project (once).
-//! - Each open issue becomes a task: in the macro of its branch (linked on GitHub or,
-//!   without link, named after its number) or, without one, in the "Issues" macro of the
-//!   repo. Later syncs only move tasks out of the "Issues" macro: a task the user moved
-//!   to another macro stays there.
+//! Faro model: a change is one issue, one branch and one macro. Issues never become tasks
+//! (the tasks of a change come from its `tasks.md`).
+//!
+//! - Each open issue is a macro (`macros.issue = '#N'`): the one that already has it (its
+//!   `issue` field or the number in its branch), the macro of its branch (linked on
+//!   GitHub or named after its number) or, without any, a new macro named after the issue,
+//!   in Backlog and without branch. A macro without branch takes the branch of its issue
+//!   when it appears.
+//! - Each branch without macro becomes a new macro (Triage).
 //! - A branch that disappears closes its macro (Done if merged, Canceled if not). A
-//!   closed issue closes its task (Done if completed, Canceled if not planned). A
-//!   reopened issue reopens its task (Triage). Status changes propagate as usual.
+//!   closed issue closes its macro (Done if completed, Canceled if not planned). A
+//!   reopened issue reopens its macro (Backlog), unless its branch was merged. Status
+//!   changes propagate as usual.
 
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 
 use super::item_edit::{self, ItemError, ItemInput};
 use super::item_ref::{ItemKind, ItemRef};
@@ -21,16 +26,16 @@ use super::propagation;
 use super::statuses;
 use crate::github::{IssueEnd, OpenIssue};
 
-/// Name of the macro that holds the issues of a repo that have no branch. Stored data:
-/// not translated.
-pub const ISSUES_MACRO_NAME: &str = "Issues";
+/// Status of a macro created from an issue: the change will be done (spec/data-model.md,
+/// "statuses"). Stored data: not translated.
+const ISSUE_MACRO_STATUS: &str = "Backlog";
 
 /// What the database follows of a repo, read before asking GitHub.
 #[derive(Debug, Default, PartialEq)]
 pub struct Tracked {
     /// Branches of open macros that were already seen on GitHub.
     pub open_branches: Vec<String>,
-    /// Issues of open tasks.
+    /// Issues of open macros.
     pub open_issues: Vec<i64>,
 }
 
@@ -47,23 +52,31 @@ pub struct RepoSnapshot {
     pub merged_branches: HashSet<String>,
 }
 
+/// A macro of the repo, as the sync sees it.
+#[derive(Debug)]
+struct RepoMacro {
+    id: i64,
+    issue: Option<i64>,
+    branch: Option<String>,
+}
+
 /// Open items of a repo that come from GitHub.
 pub fn tracked(conn: &Connection, repo_id: i64) -> rusqlite::Result<Tracked> {
     let mut stmt = conn.prepare(
         "SELECT m.branch FROM macros m JOIN statuses s ON s.id = m.status_id
          WHERE m.repo_id = ?1 AND m.branch_on_github = 1 AND m.branch IS NOT NULL
-           AND s.name NOT IN ('Done', 'Canceled')
+           AND s.name NOT IN ('Done', 'Published', 'Canceled')
          ORDER BY m.id",
     )?;
     let open_branches: Vec<String> = stmt.query_map([repo_id], |row| row.get(0))?.collect::<Result<_, _>>()?;
     let mut stmt = conn.prepare(
-        "SELECT DISTINCT t.github_issue FROM tasks t
-         JOIN macros m ON m.id = t.macro_id
-         JOIN statuses s ON s.id = t.status_id
-         WHERE m.repo_id = ?1 AND t.github_issue IS NOT NULL AND s.name NOT IN ('Done', 'Canceled')
-         ORDER BY t.github_issue",
+        "SELECT m.issue FROM macros m JOIN statuses s ON s.id = m.status_id
+         WHERE m.repo_id = ?1 AND m.issue IS NOT NULL AND s.name NOT IN ('Done', 'Published', 'Canceled')",
     )?;
-    let open_issues: Vec<i64> = stmt.query_map([repo_id], |row| row.get(0))?.collect::<Result<_, _>>()?;
+    let texts: Vec<String> = stmt.query_map([repo_id], |row| row.get(0))?.collect::<Result<_, _>>()?;
+    let mut open_issues: Vec<i64> = texts.iter().filter_map(|text| issue_number(text)).collect();
+    open_issues.sort_unstable();
+    open_issues.dedup();
     Ok(Tracked {
         open_branches,
         open_issues,
@@ -76,23 +89,54 @@ pub fn apply(conn: &Connection, snapshot: &RepoSnapshot) -> Result<(), ItemError
     let repo_id = snapshot.repo_id;
     let project_id: i64 = tx.query_row("SELECT project_id FROM repos WHERE id = ?1", [repo_id], |row| row.get(0))?;
     let project = ItemRef::new(ItemKind::Project, project_id);
+    let mut macros = repo_macros(&tx, repo_id)?;
+
+    // Open issues first, so a new branch of an issue goes to the issue's macro instead
+    // of creating another one.
+    for issue in &snapshot.open_issues {
+        let branch = branch_of_issue(issue, &snapshot.branches);
+        let found = macro_of_issue(&macros, issue.number)
+            .or_else(|| branch.and_then(|b| macro_of_branch(&macros, b)).filter(|m| m.issue.is_none()));
+        match found {
+            Some(found) => {
+                let id = found.id;
+                let mut sets = Vec::new();
+                if found.issue.is_none() {
+                    sets.push(("issue", format!("#{}", issue.number)));
+                }
+                // A macro without branch takes the branch of its issue, if no other has it.
+                if let Some(branch) = branch.filter(|b| found.branch.is_none() && macro_of_branch(&macros, b).is_none()) {
+                    sets.push(("branch", branch.to_string()));
+                }
+                for (column, value) in &sets {
+                    tx.execute(
+                        &format!("UPDATE macros SET {column} = ?1, updated_at = ?2 WHERE id = ?3"),
+                        params![value, super::now(), id],
+                    )?;
+                }
+                reopen_if_closed(&tx, id)?;
+            }
+            None => {
+                let title = match issue.title.trim() {
+                    "" => format!("#{}", issue.number),
+                    title => title.to_string(),
+                };
+                let mut input = new_item(&title, repo_id, branch);
+                input.issue = Some(format!("#{}", issue.number));
+                input.status_id = Some(statuses::id_by_name(&tx, ISSUE_MACRO_STATUS)?);
+                item_edit::insert(&tx, ItemKind::Macro, project, &input)?;
+            }
+        }
+        macros = repo_macros(&tx, repo_id)?;
+    }
 
     // Branches: a macro per branch, created once.
-    let mut macro_of_branch: HashMap<&str, i64> = HashMap::new();
     for branch in &snapshot.branches {
-        let existing: Option<i64> = tx
-            .query_row(
-                "SELECT id FROM macros WHERE repo_id = ?1 AND branch = ?2 ORDER BY id LIMIT 1",
-                params![repo_id, branch],
-                |row| row.get(0),
-            )
-            .optional()?;
-        let id = match existing {
-            Some(id) => id,
-            None => item_edit::insert(&tx, ItemKind::Macro, project, &new_item(branch, Some(repo_id), Some(branch.as_str())))?.id,
+        let id = match macro_of_branch(&macros, branch) {
+            Some(found) => found.id,
+            None => item_edit::insert(&tx, ItemKind::Macro, project, &new_item(branch, repo_id, Some(branch)))?.id,
         };
         tx.execute("UPDATE macros SET branch_on_github = 1 WHERE id = ?1", [id])?;
-        macro_of_branch.insert(branch.as_str(), id);
     }
 
     // Branches that disappeared from GitHub close their macro.
@@ -112,63 +156,69 @@ pub fn apply(conn: &Connection, snapshot: &RepoSnapshot) -> Result<(), ItemError
         close(&tx, ItemRef::new(ItemKind::Macro, id), end)?;
     }
 
-    // Open issues: a task each, in the macro of its branch or in the "Issues" macro.
-    let mut issues_macro: Option<i64> = None;
-    for issue in &snapshot.open_issues {
-        let branch_macro = branch_of_issue(issue, &snapshot.branches).and_then(|b| macro_of_branch.get(b).copied());
-        let title = match issue.title.trim() {
-            "" => format!("#{}", issue.number),
-            title => title.to_string(),
-        };
-        match find_task(&tx, repo_id, issue.number)? {
-            None => {
-                let target = match branch_macro {
-                    Some(id) => id,
-                    None => issues_macro_id(&tx, repo_id, project, &mut issues_macro)?,
-                };
-                let task = item_edit::insert(&tx, ItemKind::Task, ItemRef::new(ItemKind::Macro, target), &new_item(&title, None, None))?;
-                tx.execute("UPDATE tasks SET github_issue = ?1 WHERE id = ?2", params![issue.number, task.id])?;
-            }
-            Some((id, macro_id, name)) => {
-                let task = ItemRef::new(ItemKind::Task, id);
-                if name != title {
-                    tx.execute(
-                        "UPDATE tasks SET name = ?1, updated_at = ?2 WHERE id = ?3",
-                        params![title, super::now(), id],
-                    )?;
-                }
-                // Only tasks still in the "Issues" macro move to their branch: a task the
-                // user placed in a macro stays there.
-                let target = match branch_macro {
-                    Some(target) if target != macro_id && is_issues_macro(&tx, macro_id)? => Some(target),
-                    _ => None,
-                };
-                if let Some(target) = target {
-                    tx.execute("UPDATE tasks SET macro_id = ?1 WHERE id = ?2", params![target, id])?;
-                    propagation::after_child_removed(&tx, ItemRef::new(ItemKind::Macro, macro_id))?;
-                    propagation::propagate_up(&tx, task)?;
-                }
-                let status = propagation::status_of(&tx, task)?;
-                if statuses::is_closing(&tx, status)? {
-                    propagation::change_status(&tx, task, statuses::id_by_name(&tx, statuses::DEFAULT_STATUS)?)?;
-                }
-            }
-        }
-    }
-
-    // Issues that ended close their task.
+    // Issues that ended close their macro.
+    let macros = repo_macros(&tx, repo_id)?;
     for (number, end) in &snapshot.ended_issues {
-        if let Some((id, _, _)) = find_task(&tx, repo_id, *number)? {
+        if let Some(found) = macro_of_issue(&macros, *number) {
             let end = match end {
                 IssueEnd::Completed => "Done",
                 IssueEnd::NotPlanned => "Canceled",
             };
-            close(&tx, ItemRef::new(ItemKind::Task, id), end)?;
+            close(&tx, ItemRef::new(ItemKind::Macro, found.id), end)?;
         }
     }
 
     tx.commit()?;
     Ok(())
+}
+
+/// Macros of the repo, by id. The "Issues" macros of older versions are left out.
+fn repo_macros(conn: &Connection, repo_id: i64) -> rusqlite::Result<Vec<RepoMacro>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, issue, branch FROM macros WHERE repo_id = ?1 AND github_issues = 0 ORDER BY id",
+    )?;
+    let rows = stmt.query_map([repo_id], |row| {
+        let issue: Option<String> = row.get(1)?;
+        Ok(RepoMacro {
+            id: row.get(0)?,
+            issue: issue.as_deref().and_then(issue_number),
+            branch: row.get(2)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// Macro of an issue: the one whose `issue` is that number or, if none, the one whose
+/// branch carries it and has no `issue` (the first branch alphabetically).
+fn macro_of_issue(macros: &[RepoMacro], number: i64) -> Option<&RepoMacro> {
+    macros.iter().find(|m| m.issue == Some(number)).or_else(|| {
+        macros
+            .iter()
+            .filter(|m| m.issue.is_none() && m.branch.as_deref().and_then(branch_number) == Some(number))
+            .min_by(|a, b| a.branch.cmp(&b.branch))
+    })
+}
+
+fn macro_of_branch<'a>(macros: &'a [RepoMacro], branch: &str) -> Option<&'a RepoMacro> {
+    macros.iter().find(|m| m.branch.as_deref() == Some(branch))
+}
+
+/// An open issue reopens its closed macro (Backlog), unless the macro closed because its
+/// branch was merged or deleted: then the branch decides.
+fn reopen_if_closed(conn: &Connection, macro_id: i64) -> rusqlite::Result<()> {
+    let item = ItemRef::new(ItemKind::Macro, macro_id);
+    if !statuses::is_closing(conn, propagation::status_of(conn, item)?)? {
+        return Ok(());
+    }
+    let branch_gone: bool = conn.query_row(
+        "SELECT branch IS NOT NULL AND branch_on_github = 0 FROM macros WHERE id = ?1",
+        [macro_id],
+        |row| row.get(0),
+    )?;
+    if branch_gone {
+        return Ok(());
+    }
+    propagation::change_status(conn, item, statuses::id_by_name(conn, ISSUE_MACRO_STATUS)?)
 }
 
 /// Moves an open item to a closing status (and propagates). Closed items stay as they are.
@@ -177,18 +227,6 @@ fn close(conn: &Connection, item: ItemRef, status_name: &str) -> rusqlite::Resul
         return Ok(());
     }
     propagation::change_status(conn, item, statuses::id_by_name(conn, status_name)?)
-}
-
-/// Task of the issue in that repo: id, macro and name.
-fn find_task(conn: &Connection, repo_id: i64, issue: i64) -> rusqlite::Result<Option<(i64, i64, String)>> {
-    conn.query_row(
-        "SELECT t.id, t.macro_id, t.name FROM tasks t JOIN macros m ON m.id = t.macro_id
-         WHERE m.repo_id = ?1 AND t.github_issue = ?2
-         ORDER BY t.id LIMIT 1",
-        params![repo_id, issue],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-    )
-    .optional()
 }
 
 /// Branch of an issue, among the work branches of the repo:
@@ -203,58 +241,45 @@ fn branch_of_issue<'a>(issue: &OpenIssue, branches: &'a [String]) -> Option<&'a 
     if let Some(branch) = linked {
         return Some(branch.as_str());
     }
-    let prefix = format!("{}-", issue.number);
     branches
         .iter()
-        .filter(|branch| {
-            let mut parts = branch.splitn(2, '/');
-            let first = parts.next().unwrap_or_default();
-            match parts.next() {
-                Some(rest) => rest.starts_with(&prefix),
-                None => first.starts_with(&prefix),
-            }
-        })
+        .filter(|branch| branch_number(branch) == Some(issue.number))
         .min()
         .map(String::as_str)
 }
 
-/// Whether the macro is the "Issues" macro of its repo.
-fn is_issues_macro(conn: &Connection, macro_id: i64) -> rusqlite::Result<bool> {
-    conn.query_row("SELECT github_issues = 1 FROM macros WHERE id = ?1", [macro_id], |row| row.get(0))
-}
-
-/// The "Issues" macro of the repo, created the first time it is needed.
-fn issues_macro_id(conn: &Connection, repo_id: i64, project: ItemRef, cache: &mut Option<i64>) -> Result<i64, ItemError> {
-    if let Some(id) = *cache {
-        return Ok(id);
-    }
-    let existing: Option<i64> = conn
-        .query_row(
-            "SELECT id FROM macros WHERE repo_id = ?1 AND github_issues = 1 ORDER BY id LIMIT 1",
-            [repo_id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let id = match existing {
-        Some(id) => id,
-        None => {
-            let id = item_edit::insert(conn, ItemKind::Macro, project, &new_item(ISSUES_MACRO_NAME, Some(repo_id), None))?.id;
-            conn.execute("UPDATE macros SET github_issues = 1 WHERE id = ?1", [id])?;
-            id
-        }
+/// Issue number in a branch name: `<number>-…` or `<prefix>/<number>-…`
+/// (`feat/109-signal-url` → 109).
+fn branch_number(branch: &str) -> Option<i64> {
+    let name = match branch.split_once('/') {
+        Some((_, rest)) => rest,
+        None => branch,
     };
-    *cache = Some(id);
-    Ok(id)
+    let (number, _) = name.split_once('-')?;
+    if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    number.parse().ok()
 }
 
-/// New item in the default status (Triage).
-fn new_item(name: &str, repo_id: Option<i64>, branch: Option<&str>) -> ItemInput {
+/// Issue number written in `macros.issue`: `#12`, `12` or the URL of the issue.
+pub(crate) fn issue_number(text: &str) -> Option<i64> {
+    let text = text.trim();
+    let number = match text.rsplit_once("/issues/") {
+        Some((_, rest)) => rest,
+        None => text.strip_prefix('#').unwrap_or(text),
+    };
+    number.trim_end_matches('/').parse().ok().filter(|n: &i64| *n > 0)
+}
+
+/// New macro of the repo in the default status (Triage).
+fn new_item(name: &str, repo_id: i64, branch: Option<&str>) -> ItemInput {
     ItemInput {
         name: name.to_string(),
         slug: String::new(),
         status_id: None,
         deadline: None,
-        repo_id,
+        repo_id: Some(repo_id),
         branch: branch.map(str::to_string),
         issue: None,
     }
@@ -307,15 +332,20 @@ mod tests {
         .unwrap()
     }
 
-    fn task(conn: &Connection, issue: i64) -> (String, String, String) {
+    /// Name, status and branch of the macro of an issue.
+    fn issue_macro(conn: &Connection, number: i64) -> (String, String, Option<String>) {
         conn.query_row(
-            "SELECT t.name, s.name, m.name FROM tasks t
-             JOIN statuses s ON s.id = t.status_id JOIN macros m ON m.id = t.macro_id
-             WHERE t.github_issue = ?1",
-            [issue],
+            "SELECT m.name, s.name, m.branch FROM macros m JOIN statuses s ON s.id = m.status_id
+             WHERE m.issue = ?1",
+            [format!("#{number}")],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .unwrap()
+    }
+
+    fn macro_issue(conn: &Connection, branch: &str) -> Option<String> {
+        conn.query_row("SELECT issue FROM macros WHERE branch = ?1", [branch], |row| row.get(0))
+            .unwrap()
     }
 
     fn count(conn: &Connection, table: &str) -> i64 {
@@ -361,89 +391,126 @@ mod tests {
     }
 
     #[test]
-    fn issues_go_to_their_branch_or_to_the_issues_macro() {
+    fn each_issue_is_its_own_macro_never_a_task() {
         let conn = open_in_memory();
         let repo = setup(&conn);
-        let issues = vec![issue(1, "With branch", &["feat/a"]), issue(2, "Without branch", &["gone"])];
+        let issues = vec![issue(1, "With branch", &["feat/a"]), issue(2, "Without branch", &["gone"]), issue(3, " ", &[])];
         apply(&conn, &snapshot(repo, &["feat/a"], issues)).unwrap();
-        assert_eq!(task(&conn, 1), ("With branch".into(), "Triage".into(), "feat/a".into()));
-        assert_eq!(task(&conn, 2), ("Without branch".into(), "Triage".into(), ISSUES_MACRO_NAME.into()));
-        assert_eq!(tracked(&conn, repo).unwrap().open_issues, vec![1, 2]);
+        assert_eq!(count(&conn, "tasks"), 0);
+        // Its branch is new too: one macro, named after the issue.
+        assert_eq!(issue_macro(&conn, 1), ("With branch".into(), "Backlog".into(), Some("feat/a".into())));
+        // Without branch: a macro of its own, in Backlog.
+        assert_eq!(issue_macro(&conn, 2), ("Without branch".into(), "Backlog".into(), None));
+        assert_eq!(issue_macro(&conn, 3).0, "#3");
+        assert_eq!(count(&conn, "macros"), 3);
+        assert_eq!(tracked(&conn, repo).unwrap().open_issues, vec![1, 2, 3]);
+        // Nothing is duplicated on the next sync.
+        apply(&conn, &snapshot(repo, &["feat/a"], vec![issue(1, "x", &["feat/a"]), issue(2, "y", &[])])).unwrap();
+        assert_eq!(count(&conn, "macros"), 3);
     }
 
     #[test]
-    fn issues_update_their_task() {
+    fn a_new_branch_of_an_issue_goes_to_its_macro() {
         let conn = open_in_memory();
         let repo = setup(&conn);
-        apply(&conn, &snapshot(repo, &["feat/a"], vec![issue(1, "Old", &[]), issue(2, "Two", &[])])).unwrap();
-
-        // Renamed and linked to a branch: the task follows.
-        let mut next = snapshot(repo, &["feat/a"], vec![issue(1, "New", &["feat/a"])]);
-        next.ended_issues.insert(2, IssueEnd::NotPlanned);
-        apply(&conn, &next).unwrap();
-        assert_eq!(task(&conn, 1), ("New".into(), "Triage".into(), "feat/a".into()));
-        assert_eq!(task(&conn, 2).1, "Canceled");
-
-        // Closed as completed, then reopened.
-        let mut next = snapshot(repo, &["feat/a"], vec![]);
-        next.ended_issues.insert(1, IssueEnd::Completed);
-        apply(&conn, &next).unwrap();
-        assert_eq!(task(&conn, 1).1, "Done");
-        apply(&conn, &snapshot(repo, &["feat/a"], vec![issue(1, "New", &["feat/a"])])).unwrap();
-        assert_eq!(task(&conn, 1).1, "Triage");
-        assert_eq!(count(&conn, "tasks"), 2);
+        apply(&conn, &snapshot(repo, &[], vec![issue(5, "Login", &[]), issue(6, "Logout", &[])])).unwrap();
+        // Named after its number, or linked on GitHub.
+        let issues = vec![issue(5, "Login", &[]), issue(6, "Logout", &["logout-work"])];
+        apply(&conn, &snapshot(repo, &["feat/5-login", "logout-work"], issues)).unwrap();
+        assert_eq!(issue_macro(&conn, 5), ("Login".into(), "Backlog".into(), Some("feat/5-login".into())));
+        assert_eq!(issue_macro(&conn, 6).2.as_deref(), Some("logout-work"));
+        assert_eq!(count(&conn, "macros"), 2);
     }
 
     #[test]
-    fn issues_without_link_go_to_the_branch_named_after_their_number() {
+    fn an_issue_and_its_branch_new_at_once_are_one_macro() {
+        let conn = open_in_memory();
+        let repo = setup(&conn);
+        apply(&conn, &snapshot(repo, &["feat/7-x"], vec![issue(7, "Seven", &[])])).unwrap();
+        assert_eq!(count(&conn, "macros"), 1);
+        assert_eq!(issue_macro(&conn, 7), ("Seven".into(), "Backlog".into(), Some("feat/7-x".into())));
+    }
+
+    #[test]
+    fn the_issue_named_in_a_branch_belongs_to_its_macro() {
         let conn = open_in_memory();
         let repo = setup(&conn);
         let branches = ["feat/109-url", "fix/109-other", "feat/1090-no", "115-plain", "x/115"];
-        let issues = vec![issue(109, "Slash", &[]), issue(115, "Plain", &[]), issue(7, "None", &[])];
-        apply(&conn, &snapshot(repo, &branches, issues)).unwrap();
-        // Several matches: the first alphabetically.
-        assert_eq!(task(&conn, 109).2, "feat/109-url");
-        assert_eq!(task(&conn, 115).2, "115-plain");
-        assert_eq!(task(&conn, 7).2, ISSUES_MACRO_NAME);
+        apply(&conn, &snapshot(repo, &branches, vec![])).unwrap();
+        apply(&conn, &snapshot(repo, &branches, vec![issue(109, "Slash", &[]), issue(115, "Plain", &[])])).unwrap();
+        // Several matches: the first branch alphabetically takes the issue.
+        assert_eq!(macro_issue(&conn, "feat/109-url").as_deref(), Some("#109"));
+        assert_eq!(macro_issue(&conn, "fix/109-other"), None);
+        assert_eq!(macro_issue(&conn, "115-plain").as_deref(), Some("#115"));
+        assert_eq!(macro_issue(&conn, "x/115"), None);
+        assert_eq!(count(&conn, "macros"), 5);
     }
 
     #[test]
-    fn a_linked_branch_wins_over_the_name() {
+    fn the_issue_written_in_a_macro_is_kept() {
         let conn = open_in_memory();
         let repo = setup(&conn);
-        let issues = vec![issue(5, "Linked", &["linked"])];
-        apply(&conn, &snapshot(repo, &["feat/5-named", "linked"], issues)).unwrap();
-        assert_eq!(task(&conn, 5).2, "linked");
+        apply(&conn, &snapshot(repo, &["feat/login"], vec![])).unwrap();
+        conn.execute(
+            "UPDATE macros SET issue = 'https://github.com/o/r/issues/8' WHERE branch = 'feat/login'",
+            [],
+        )
+        .unwrap();
+        apply(&conn, &snapshot(repo, &["feat/login"], vec![issue(8, "Login", &[])])).unwrap();
+        assert_eq!(count(&conn, "macros"), 1);
+        assert_eq!(macro_issue(&conn, "feat/login").as_deref(), Some("https://github.com/o/r/issues/8"));
+        assert_eq!(tracked(&conn, repo).unwrap().open_issues, vec![8]);
     }
 
     #[test]
-    fn tasks_in_the_issues_macro_move_to_their_new_branch() {
+    fn ended_issues_close_their_macro_and_reopen_it() {
         let conn = open_in_memory();
         let repo = setup(&conn);
-        apply(&conn, &snapshot(repo, &[], vec![issue(3, "Three", &[])])).unwrap();
-        assert_eq!(task(&conn, 3).2, ISSUES_MACRO_NAME);
-        apply(&conn, &snapshot(repo, &["feat/3-three"], vec![issue(3, "Three", &[])])).unwrap();
-        assert_eq!(task(&conn, 3).2, "feat/3-three");
+        apply(&conn, &snapshot(repo, &[], vec![issue(1, "One", &[]), issue(2, "Two", &[])])).unwrap();
+        let mut next = snapshot(repo, &[], vec![]);
+        next.ended_issues.insert(1, IssueEnd::Completed);
+        next.ended_issues.insert(2, IssueEnd::NotPlanned);
+        apply(&conn, &next).unwrap();
+        assert_eq!(issue_macro(&conn, 1).1, "Done");
+        assert_eq!(issue_macro(&conn, 2).1, "Canceled");
+        assert!(tracked(&conn, repo).unwrap().open_issues.is_empty());
+        // Each one on its own: reopening one does not touch the other.
+        apply(&conn, &snapshot(repo, &[], vec![issue(1, "One", &[])])).unwrap();
+        assert_eq!(issue_macro(&conn, 1).1, "Backlog");
+        assert_eq!(issue_macro(&conn, 2).1, "Canceled");
     }
 
     #[test]
-    fn a_task_placed_by_the_user_stays_in_its_macro() {
+    fn a_merged_change_is_not_reopened_by_its_open_issue() {
         let conn = open_in_memory();
         let repo = setup(&conn);
-        apply(&conn, &snapshot(repo, &["feat/a"], vec![issue(4, "Four", &[])])).unwrap();
-        let (task_id, macro_a): (i64, i64) = conn
-            .query_row(
-                "SELECT t.id, m.id FROM tasks t, macros m WHERE t.github_issue = 4 AND m.branch = 'feat/a'",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .unwrap();
-        crate::db::item_move::move_task_to_macro(&conn, task_id, macro_a).unwrap();
+        apply(&conn, &snapshot(repo, &["feat/4-x"], vec![issue(4, "Four", &[])])).unwrap();
+        let mut next = snapshot(repo, &[], vec![issue(4, "Four", &[])]);
+        next.merged_branches.insert("feat/4-x".to_string());
+        apply(&conn, &next).unwrap();
+        apply(&conn, &snapshot(repo, &[], vec![issue(4, "Four", &[])])).unwrap();
+        assert_eq!(issue_macro(&conn, 4).1, "Done");
+    }
 
-        // Neither another linked branch nor losing every branch moves it.
-        apply(&conn, &snapshot(repo, &["feat/a", "feat/4-four"], vec![issue(4, "Four", &["feat/4-four"])])).unwrap();
-        assert_eq!(task(&conn, 4).2, "feat/a");
-        apply(&conn, &snapshot(repo, &["feat/a"], vec![issue(4, "Four", &[])])).unwrap();
-        assert_eq!(task(&conn, 4).2, "feat/a");
+    #[test]
+    fn reads_issue_numbers() {
+        assert_eq!(issue_number("#12"), Some(12));
+        assert_eq!(issue_number(" 12 "), Some(12));
+        assert_eq!(issue_number("https://github.com/o/r/issues/34"), Some(34));
+        assert_eq!(issue_number("abc"), None);
+        assert_eq!(branch_number("feat/109-url"), Some(109));
+        assert_eq!(branch_number("115-plain"), Some(115));
+        assert_eq!(branch_number("x/115"), None);
+        assert_eq!(branch_number("feat/-x"), None);
+    }
+
+    #[test]
+    fn published_macros_are_not_tracked() {
+        let conn = open_in_memory();
+        let repo = setup(&conn);
+        apply(&conn, &snapshot(repo, &["feat/a"], vec![issue(1, "One", &["feat/a"])])).unwrap();
+        let published = statuses::id_by_name(&conn, "Published").unwrap();
+        conn.execute("UPDATE macros SET status_id = ?1", [published]).unwrap();
+        assert_eq!(tracked(&conn, repo).unwrap(), Tracked::default());
     }
 }

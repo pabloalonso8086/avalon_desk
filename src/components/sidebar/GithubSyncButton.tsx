@@ -7,16 +7,17 @@ import { GithubIcon } from "./GithubIcon";
 
 /**
  * GitHub icon of a sidebar project: synchronizes the project with GitHub when pressed.
- * The tooltip tells whether it is synchronizing or why the last synchronization failed;
- * after a failure the icon takes the danger color.
+ * Its color tells the result of the last synchronization: warning (not synchronized yet),
+ * success or danger. The tooltip tells whether it is synchronizing or why it failed.
  */
 export function GithubSyncButton({ projectId }: { projectId: number }) {
   const t = useTranslation("githubSyncButton");
-  const { syncing, errors, sync } = useGithubSync();
+  const { syncing, errors, synced, sync } = useGithubSync();
   const running = syncing.has(projectId);
   const error = errors.get(projectId);
+  const done = synced.has(projectId);
 
-  let title = t("sync");
+  let title = done ? t("synced") : t("pending");
   if (running) title = t("syncing");
   else if (error?.includes(ERROR_GH_NOT_FOUND)) title = t("ghNotFound");
   else if (error) title = `${t("error")}\n${explain(error)}`;
@@ -41,7 +42,7 @@ export function GithubSyncButton({ projectId }: { projectId: number }) {
       className={[
         "github-sync-button",
         running ? "github-sync-button--running" : "",
-        !running && error ? "github-sync-button--error" : "",
+        error ? "github-sync-button--error" : done ? "github-sync-button--synced" : "github-sync-button--pending",
       ]
         .filter(Boolean)
         .join(" ")}

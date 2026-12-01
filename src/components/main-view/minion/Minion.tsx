@@ -16,7 +16,8 @@ const TERMINAL_HEIGHT = { default: 280, min: 100, max: 900 };
  * - Bottom: the terminal shown for this project, below a draggable separator.
  * Terminals are opened and listed from the sidebar (one per repository). This view holds
  * the ones of its project: they stay alive (hidden) while another one is shown, until
- * their shell ends. Selecting an epic or macro whose repository has a terminal shows it.
+ * their shell ends. Selecting a macro whose repository has a terminal shows it (only macros
+ * open terminals; epics have no repository).
  */
 export function Minion({ projectId, item }: { projectId: number; item: TodoNode | null }) {
   const t = useTranslation("minion");
@@ -28,7 +29,7 @@ export function Minion({ projectId, item }: { projectId: number; item: TodoNode 
   const panelOpen = shownRepo !== null && own.some((session) => session.repoId === shownRepo);
   const macro = item?.type === "macro" ? item : null;
 
-  const itemRepo = item && item.type !== "task" ? item.repo_id : null;
+  const itemRepo = macro ? macro.repo_id : null;
   const itemHasTerminal = itemRepo !== null && own.some((session) => session.repoId === itemRepo);
   useEffect(() => {
     if (itemRepo !== null && itemHasTerminal) show(projectId, itemRepo);

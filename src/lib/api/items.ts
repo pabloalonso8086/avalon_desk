@@ -26,7 +26,7 @@ export type MacroNode = {
   tasks: TaskNode[];
 };
 
-/** Epic of the project, with its macros. */
+/** Epic of the project, with its macros. It groups changes of several repos: no repo of its own. */
 export type EpicNode = {
   id: number;
   name: string;
@@ -34,9 +34,6 @@ export type EpicNode = {
   status_id: number;
   status_name: string;
   deadline: number | null;
-  repo_id: number | null;
-  /** Local folder of its repo. Null without repo or without path. */
-  repo_path: string | null;
   macros: MacroNode[];
 };
 
@@ -59,7 +56,7 @@ export type TodoNode = {
   id: number;
   name: string;
   status_name: string;
-  /** Repo of the item. Tasks have none of their own: they use their macro's. */
+  /** Repo of the item. Epics have none; tasks use their macro's. */
   repo_id: number | null;
   /** Local folder of that repo. Null without repo or without path. */
   repo_path: string | null;
@@ -116,9 +113,9 @@ function epicNode(epic: EpicNode, repoNames: RepoNames): TodoNode {
     id: epic.id,
     name: epic.name,
     status_name: epic.status_name,
-    repo_id: epic.repo_id,
-    repo_path: epic.repo_path,
-    repo_name: nameOf(repoNames, epic.repo_id),
+    repo_id: null,
+    repo_path: null,
+    repo_name: null,
     children: epic.macros.map((macro) => macroNode(macro, repoNames)),
   };
 }

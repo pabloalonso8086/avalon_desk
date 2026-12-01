@@ -2,10 +2,18 @@ import { createContext, useCallback, useContext, useMemo, useState } from "react
 import type { ReactNode } from "react";
 import type { AgentState } from "~/lib/api/terminal";
 
-/** One running terminal. There is at most one per repository (`repoId`). */
+/**
+ * One running terminal. There is at most one per repository (`repoId`), opened from a
+ * macro that locks the repository until the shell ends (spec/data-model.md, "Bloqueo de
+ * repositorio").
+ */
 export type TerminalSession = {
   /** Repository the terminal belongs to. */
   repoId: number;
+  /** Macro that opened the terminal and holds the lock of its repository. */
+  macroId: number;
+  /** Name of that macro (user data), shown next to the terminal name. */
+  macroName: string;
   /** Local folder of the repository, where the shell runs. */
   cwd: string;
   /** Shown in the sidebar: the last part of the repo URL, without `.git`. */
@@ -23,7 +31,7 @@ type TerminalsContextValue = {
   error: boolean;
   /** State of Claude Code in each terminal, by repository. Missing: Claude is not running. */
   agents: Record<number, Exclude<AgentState, "ended"> | undefined>;
-  /** Opens a terminal for a repository that has none, and shows it in its project. */
+  /** Opens a terminal for a repository that has none (not locked), and shows it in its project. */
   open: (session: TerminalSession) => void;
   /** Shows the open terminal of a repository in the minion of its project. */
   show: (projectId: number, repoId: number) => void;
@@ -42,7 +50,7 @@ const TerminalsContext = createContext<TerminalsContextValue | null>(null);
 
 /**
  * Terminals of the whole app. The sidebar lists them and opens new ones (one per
- * repository); each project view shows its own in the bottom panel of the minion.
+ * repository, owned by the macro that opened it); each project view shows its own in the bottom panel of the minion.
  * They live until their shell ends.
  */
 export function TerminalsProvider({ children }: { children: ReactNode }) {

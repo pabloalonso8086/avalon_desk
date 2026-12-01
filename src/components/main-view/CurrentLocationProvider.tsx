@@ -11,7 +11,7 @@ export type CurrentLocation = {
   projectName: string;
   segments: LocationSegment[];
   /** Selected item (null: the project itself), with its repo, e.g. to open a terminal. */
-  item: { type: ItemType; repoId: number | null; repoPath: string | null } | null;
+  item: { type: ItemType; id: number; name: string; repoId: number | null; repoPath: string | null } | null;
   /** Selects an item by key, or the project itself with null. */
   select: (key: string | null) => void;
 };

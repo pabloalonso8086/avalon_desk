@@ -2,8 +2,13 @@
 //! goes to the network) and then applied in one transaction (`db::github_sync`).
 //!
 //! Runs at startup, every `github.sync_interval_minutes` (`settings.json`, 0 = only at
-//! startup) and on demand from the GitHub icon of a project in the sidebar. Only one
-//! synchronization runs at a time; the others wait.
+//! startup), after adding a repo to a project and on demand from the sidebar (*Refresh*
+//! in the context menu of a project, or its GitHub icon). Only one synchronization runs at
+//! a time; the others wait.
+//!
+//! The result of the last synchronization of each project is kept (`state`), so the
+//! frontend can ask for it when it starts: the startup sync may end before its webview
+//! listens to the events.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
@@ -27,6 +32,46 @@ pub const FINISHED_EVENT: &str = "github-sync-finished";
 #[derive(Default)]
 pub struct GithubSync {
     running: Mutex<()>,
+    state: Mutex<SyncState>,
+}
+
+/// Synchronization state of every project, as the frontend shows it.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SyncState {
+    /// Projects being synchronized right now.
+    pub syncing: Vec<i64>,
+    /// Result of the last synchronization of each project that has run at least once.
+    pub results: Vec<SyncResult>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncResult {
+    pub project_id: i64,
+    /// `None`: it went well. Otherwise the errors, one per line.
+    pub error: Option<String>,
+}
+
+impl GithubSync {
+    fn update(&self, change: impl FnOnce(&mut SyncState)) {
+        let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        change(&mut state);
+    }
+}
+
+/// Current synchronization state of every project.
+pub fn state(app: &AppHandle) -> SyncState {
+    let sync = app.state::<GithubSync>();
+    let state = sync.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    state.clone()
+}
+
+/// Synchronizes a project in a background thread (e.g. after adding a repo to it).
+pub fn sync_in_background(app: AppHandle, project_id: i64) {
+    std::thread::spawn(move || {
+        if let Err(error) = sync(&app, Some(project_id)) {
+            eprintln!("GitHub sync failed: {error}");
+        }
+    });
 }
 
 /// Payload of both events. `project_ids`: projects with GitHub repos in this run.
@@ -70,6 +115,10 @@ pub fn sync(app: &AppHandle, project_id: Option<i64>) -> Result<(), String> {
     if project_ids.is_empty() {
         return Ok(());
     }
+    state.update(|current| {
+        current.syncing.retain(|id| !project_ids.contains(id));
+        current.syncing.extend(&project_ids);
+    });
     let _ = app.emit(STARTED_EVENT, SyncEvent { project_ids: project_ids.clone(), errors: Vec::new() });
 
     let mut errors: Vec<SyncError> = Vec::new();
@@ -101,6 +150,19 @@ pub fn sync(app: &AppHandle, project_id: Option<i64>) -> Result<(), String> {
         true => Ok(()),
         false => Err(errors.iter().map(|e| e.message.as_str()).collect::<Vec<_>>().join("\n")),
     };
+    state.update(|current| {
+        current.syncing.retain(|id| !project_ids.contains(id));
+        current.results.retain(|r| !project_ids.contains(&r.project_id));
+        for &project_id in &project_ids {
+            let messages: Vec<&str> = errors
+                .iter()
+                .filter(|e| e.project_id == project_id)
+                .map(|e| e.message.as_str())
+                .collect();
+            let error = (!messages.is_empty()).then(|| messages.join("\n"));
+            current.results.push(SyncResult { project_id, error });
+        }
+    });
     let _ = app.emit(FINISHED_EVENT, SyncEvent { project_ids, errors });
     result
 }

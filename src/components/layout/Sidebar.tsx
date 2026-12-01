@@ -5,11 +5,12 @@ import { TerminalMenu } from "~/components/sidebar/TerminalMenu";
 
 /**
  * Left column: Home, scrollable project list, running terminals and Settings at the
- * bottom. Width in px.
+ * bottom. Width in px. The native context menu is never shown here: entries open their
+ * own (`ContextMenu`), the rest none.
  */
 export function Sidebar({ width }: { width: number }) {
   return (
-    <nav className="sidebar" style={{ width }}>
+    <nav className="sidebar" style={{ width }} onContextMenu={(event) => event.preventDefault()}>
       <HomeMenuItem />
       <ProjectMenu />
       <TerminalMenu />

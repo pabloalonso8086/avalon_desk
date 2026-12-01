@@ -55,11 +55,16 @@
   --theme-color-input-focus-border: ;
   --theme-color-danger: ;
   --theme-color-success: ;
+  --theme-color-warning: ;
 
   /* Popups (modal dialogs) */
   --theme-color-dialog-bg: ;
   --theme-color-dialog-border: ;
   --theme-color-dialog-backdrop: ;
+
+  /* Context menus */
+  --theme-color-context-menu-bg: ;
+  --theme-color-context-menu-border: ;
 
   /* Buttons */
   --theme-color-button-bg: ;

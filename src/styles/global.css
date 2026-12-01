@@ -281,8 +281,41 @@
     animation: github-sync-pulse 1s ease-in-out infinite alternate;
   }
 
+  /* Result of the last sync: not synchronized yet, went well or failed. */
+  .github-sync-button--pending {
+    color: var(--theme-color-warning);
+  }
+
+  .github-sync-button--synced {
+    color: var(--theme-color-success);
+  }
+
   .github-sync-button--error {
     color: var(--theme-color-danger);
+  }
+
+  /* Own context menu (replaces the native one). Floats over everything. */
+  .context-menu {
+    @apply fixed z-50 m-0 min-w-40 list-none rounded-md border border-solid py-1 px-0 shadow-lg;
+    background-color: var(--theme-color-context-menu-bg);
+    border-color: var(--theme-color-context-menu-border);
+  }
+
+  .context-menu-item {
+    @apply m-0 block w-full cursor-pointer truncate border-0 bg-transparent px-3 py-1 text-left;
+    color: var(--theme-color-menu-item-text);
+    font: inherit;
+  }
+
+  .context-menu-item:hover:not(:disabled),
+  .context-menu-item:focus-visible {
+    @apply outline-none;
+    background-color: var(--theme-color-menu-item-hover-bg);
+  }
+
+  .context-menu-item:disabled {
+    @apply cursor-default;
+    color: var(--theme-color-text-muted);
   }
 
   @keyframes github-sync-pulse {

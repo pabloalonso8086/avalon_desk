@@ -21,11 +21,12 @@ import { StatusChangeConfirm } from "./StatusChangeConfirm";
 /**
  * Fields of an epic, macro or task, adapted to its type:
  * - All: name, slug, status and deadline.
- * - Epics and macros: repo, chosen among those of the project.
+ * - Macros: repo, chosen among those of the project. Epics have none: they group macros of
+ *   several repos.
  * - Macros: branch (listed from git) and issue (free text).
  * Tasks use the repo and branch of their macro.
  * - Macros (when editing): their epic. Without epic, a button creates one and puts the macro inside.
- * A new epic created for a macro starts with the macro's status and repo.
+ * A new epic created for a macro starts with the macro's status.
  * Changing the status of an item with lower items asks for confirmation first.
  */
 export function ItemForm({
@@ -48,7 +49,7 @@ export function ItemForm({
 }) {
   const t = useTranslation("itemForm");
   const type = target.type;
-  const hasRepo = type !== "task";
+  const hasRepo = type === "macro";
   const defaultStatusId = statuses.find((s) => s.name === DEFAULT_STATUS_NAME)?.id ?? statuses[0]?.id ?? null;
 
   const [name, setName] = useState(item?.name ?? "");
@@ -170,17 +171,12 @@ export function ItemForm({
 }
 
 /**
- * Repo of the form when it opens: the item's own when editing. A new epic for a macro takes
- * the macro's. Any other new epic or macro takes the repo of its parent or, if the
- * project has only one repo, that one.
+ * Repo of the form when it opens (macros only): the macro's own when editing. A new macro
+ * takes the only repo of the project, if it has just one.
  */
 function initialRepoId(target: ItemEditorTarget, item: ItemDetail | null, repos: Repo[]): number | null {
-  if (target.type === "task") return null;
+  if (target.type !== "macro") return null;
   if (item) return item.repo_id;
   if (target.mode !== "create") return null;
-  const macroRepo = target.forMacro?.repo_id ?? null;
-  if (macroRepo !== null && repos.some((repo) => repo.id === macroRepo)) return macroRepo;
-  const parentRepo = target.parentNode?.repo_id ?? null;
-  if (parentRepo !== null && repos.some((repo) => repo.id === parentRepo)) return parentRepo;
   return repos.length === 1 ? repos[0].id : null;
 }

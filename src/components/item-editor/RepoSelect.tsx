@@ -2,7 +2,7 @@ import { FormField } from "~/components/form/FormField";
 import { useTranslation } from "~/i18n";
 import type { Repo } from "~/lib/api/repos";
 
-/** Repo of an epic or macro, chosen among those of its project. Optional. */
+/** Repo of a macro, chosen among those of its project. Optional. */
 export function RepoSelect({
   label,
   repos,
