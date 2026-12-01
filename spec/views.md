@@ -83,7 +83,8 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
         - Su color indica el resultado de la última sincronización desde que se abrió la app: amarillento (`--theme-color-warning`) si aún no se ha sincronizado, verde (`--theme-color-success`) si fue bien y rojo (`--theme-color-danger`) si falló.
         - Si la última sincronización falló, El tooltip traduce los códigos de error: repo sin cuenta (`github_no_account`, indica dónde asignarla), cuenta sin sesión en `gh` (`github_account_not_logged_in`) y organización con SAML SSO (`github_saml_required`, explica cómo autorizar GitHub CLI).
    - **Menú contextual propio:** en el sidebar nunca sale el menú nativo del botón derecho. Cada entrada que lo necesite abre el suyo (`ContextMenu`), con el botón derecho o la tecla de menú contextual; se cierra con Escape, con un clic fuera, al hacer scroll o al cambiar el tamaño de la ventana.
-     - Proyecto: **Refresh** (*Actualizar desde GitHub*) sincroniza el proyecto desde sus repos a local. Deshabilitado si no tiene repos o mientras sincroniza.
+     - Cada opción puede llevar un icono (Lucide) a la izquierda del texto.
+     - Proyecto: **Refresh** (*Actualizar desde GitHub*, icono `refresh-cw`) sincroniza el proyecto desde sus repos a local. Deshabilitado si no tiene repos o mientras sincroniza.
    - Al terminar una sincronización con GitHub, la vista del proyecto recarga sus ítems.
    - El backend guarda el resultado de la última sincronización de cada proyecto; al arrancar, el frontend se lo pide, porque la sincronización de arranque puede acabar antes de que la vista escuche sus eventos.
    - Al añadir o quitar repositorios de un proyecto, el listado se recarga.
@@ -184,8 +185,14 @@ Los anchos de las columnas laterales no se guardan (ToDo: 480 px, entre 240 y 96
 Listado de las épicas, macros y tareas del proyecto.
 
 - Cada ítem lleva anidados los ítems inferiores que tiene asociados.
+- Cada ítem va en un marco ligeramente redondeado (`--theme-color-todo-item-border`). Entre ítems solo hay un ligero espacio vertical (`gap`), sin márgenes ni paddings añadidos.
 - La sangría depende del **tipo**, no del anidamiento: épicas sin sangría, macros un nivel y tareas dos, tengan ítem superior o no (una macro sin épica va igual de sangrada que una dentro de una épica). Así, aun con todo plegado, la sangría muestra de un vistazo el alcance de cada ítem: cuanto más alto en la jerarquía, mayor alcance.
-- Cada ítem ocupa dos líneas: en la primera, el botón de plegar/expandir, el tipo y el nombre; en la segunda, a la izquierda el nombre de su repositorio si tiene uno (el mismo que muestra su terminal: final de la URL sin `.git` o, si no, el nombre de la carpeta; las tareas usan el de su macro; las épicas no tienen repositorio) y el estado alineado a la derecha.
+- Cada ítem ocupa dos líneas (tres las macros): en la primera, el botón de plegar/expandir, el tipo y el nombre. El tipo se muestra con su icono (`ItemTypeIcon`), sin texto, en el color del tipo: épicas en azul, macros en naranja y tareas en verde (`--theme-color-item-*`); el nombre traducido del tipo queda como tooltip; en la segunda, a la izquierda el nombre de su repositorio si tiene uno (el mismo que muestra su terminal: final de la URL sin `.git` o, si no, el nombre de la carpeta; las tareas usan el de su macro; las épicas no tienen repositorio) y el estado alineado a la derecha.
+- Tercera línea, solo en macros que tengan rama, issue o spec pendiente (las tareas comparten las de su macro y no la repiten), en texto atenuado y pequeño:
+  - La rama, con el icono `git-branch` de codicons, y a su lado los assignees de su pull request abierto en GitHub (`@login`, en el color de acento).
+  - El issue como `#N`, con el icono `issues` de codicons, y a su lado sus assignees en GitHub.
+  - Si la spec de Faro del cambio está en `borrador` (pendiente de aprobar), el icono `report-question` de codicons a la derecha, en `--theme-color-warning`, con el tooltip *Spec pending approval*.
+  - Tooltips: *Branch: <rama>*, *Issue #N*, *Assigned to: @a, @b*. Ramas, issues y logins son datos de GitHub: no se traducen. Si la rama es larga, se recorta con puntos suspensivos.
 - Los ítems con hijos se pueden plegar y expandir.
 - Al pulsar un ítem, queda seleccionado (también con Enter o Espacio). La selección es el **ítem en curso**: decide qué muestra el explorador de archivos, qué aparece en el centro de la barra de título y dónde se agregan los ítems nuevos. Sin selección, el ítem en curso es el proyecto. Plegar o expandir no selecciona.
 - Pulsar el proyecto en el menú lateral o en la barra de título lo deja como ítem en curso (quita la selección del ToDo).
@@ -253,6 +260,13 @@ Dos paneles apilados en vertical, separados por una barra que se arrastra para c
 - Al pulsar un proyecto, se abre el fichero `project_<id>`.
 - **Implementado de momento solo para macros:** al seleccionar una macro aparecen las pestañas, con "Notes" (`macro_<id>.md`). Con otro ítem o sin selección, el minion está vacío.
 - "Notes" es un editor de texto plano (Markdown sin vista previa). Se guarda solo al dejar de escribir, al perder el foco y al cambiar de ítem.
+- La segunda pestaña, **"Specs"**, muestra (solo lectura) las specs de Faro de la macro, leídas de GitHub (ver *Integración con Faro* en `data-model.md`):
+  - Arriba, la rama de la que se han leído (`Read from <rama>`).
+  - Un bloque por cambio de Faro: su slug y, si está archivado, la etiqueta *Archived*. Dentro, sus ficheros `.md` en este orden: `proposal.md`, `design.md`, las specs delta (`specs/<capacidad>/spec.md`, alfabético), `tasks.md`, el resto y, al final, el ADR del `proposal.md` (`decisions/<fichero>`).
+  - Cada fichero muestra su ruta, su frontmatter como texto plano atenuado y el cuerpo renderizado como Markdown (GFM: tablas, listas de tareas). El HTML que traiga el fichero no se renderiza.
+  - Se lee al abrir la pestaña o cambiar de macro, sin caché. Mientras, *Loading specs from GitHub…*. Errores traducidos: macro sin repositorio de GitHub, repositorio sin Faro, sin cuenta de GitHub, `gh` no instalado; cualquier otro error se muestra tal cual. Sin cambios de Faro para la macro: *This macro has no Faro specs yet*.
+  - Al cambiar de macro se mantiene la pestaña elegida.
+  - Los bloques de código, el código en línea y el frontmatter usan `--theme-color-code-bg`. Los márgenes del Markdown son de texto (párrafos, listas, títulos); los contenedores no tienen margin ni padding.
 - Las terminales no se abren desde el minion, sino desde la lista *Terminales* del sidebar.
 
 ### Panel inferior: terminal

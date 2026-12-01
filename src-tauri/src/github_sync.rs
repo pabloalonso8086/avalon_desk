@@ -200,12 +200,25 @@ fn sync_repo(db: &Database, target: &RepoTarget, token: &str) -> Result<(), Stri
         }
     }
 
+    let pull_assignees = github::open_pull_assignees(token, repo)?;
+    let mut spec_pending = HashSet::new();
+    let default_branch = github::default_branch(token, repo)?;
+    if let Some(gestion) = crate::faro_specs::repo_gestion(token, repo, &default_branch)? {
+        for branch in &branches {
+            if crate::faro_specs::spec_pending(token, repo, gestion, branch)? {
+                spec_pending.insert(branch.clone());
+            }
+        }
+    }
+
     let snapshot = RepoSnapshot {
         repo_id: target.id,
         branches,
         open_issues,
         ended_issues,
         merged_branches,
+        pull_assignees,
+        spec_pending,
     };
     let conn = lock(db)?;
     github_sync::apply(&conn, &snapshot).map_err(|e| e.to_string())

@@ -30,6 +30,12 @@ pub struct MacroNode {
     pub repo_id: Option<i64>,
     /// Local folder of its repo (`repos.path`). Null without repo or without path.
     pub repo_path: Option<String>,
+    /// Logins assigned to its GitHub issue.
+    pub issue_assignees: Vec<String>,
+    /// Logins assigned to the open pull request of its branch.
+    pub pr_assignees: Vec<String>,
+    /// Its Faro spec is a draft, waiting for approval.
+    pub spec_pending: bool,
     pub tasks: Vec<TaskNode>,
 }
 
@@ -73,7 +79,8 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
     let mut macros_by_epic: HashMap<i64, Vec<MacroNode>> = HashMap::new();
     let mut stmt = conn.prepare(&format!(
         "SELECT m.id, m.name, m.slug, m.status_id, s.name, m.deadline,
-                m.branch, m.issue, m.repo_id, m.epic_id, r.path
+                m.branch, m.issue, m.repo_id, m.epic_id, r.path,
+                m.issue_assignees, m.pr_assignees, m.spec_pending
          FROM macros m
          JOIN statuses s ON s.id = m.status_id
          LEFT JOIN repos r ON r.id = m.repo_id
@@ -94,6 +101,9 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
             issue: row.get(7)?,
             repo_id: row.get(8)?,
             repo_path: row.get(10)?,
+            issue_assignees: split_logins(row.get(11)?),
+            pr_assignees: split_logins(row.get(12)?),
+            spec_pending: row.get(13)?,
             tasks: tasks_by_macro.remove(&id).unwrap_or_default(),
         };
         match row.get::<_, Option<i64>>(9)? {
@@ -130,6 +140,16 @@ pub fn project_tree(conn: &Connection, project_id: i64) -> rusqlite::Result<Proj
         epics,
         macros: direct_macros,
     })
+}
+
+/// Logins stored comma separated (`macros.issue_assignees`, `macros.pr_assignees`).
+fn split_logins(text: Option<String>) -> Vec<String> {
+    text.unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|login| !login.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// Tasks of every macro of the project, grouped by macro id.

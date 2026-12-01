@@ -67,12 +67,21 @@
   --theme-color-table-header-bg: #21252b;
   --theme-color-table-row-hover-bg: #2c313a;
   --theme-color-table-row-selected-bg: #3a3f4b;
+  --theme-color-todo-item-border: #3e4452;
+
+  /* Item types (icon of the ToDo list) */
+  --theme-color-item-epic: #61afef;
+  --theme-color-item-macro: #d19a66;
+  --theme-color-item-task: #98c379;
 
   /* Terminal (minion) */
   --theme-color-terminal-bg: #21252b;
   --theme-color-terminal-text: #abb2bf;
   --theme-color-terminal-cursor: #61afef;
   --theme-color-terminal-selection-bg: #3e4451;
+
+  /* Markdown (Specs tab): code blocks, inline code and frontmatter */
+  --theme-color-code-bg: #2c313a;
 
   /* Scrollbar */
   --theme-color-scrollbar-thumb: #4e5666;

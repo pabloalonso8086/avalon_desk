@@ -302,9 +302,18 @@
   }
 
   .context-menu-item {
-    @apply m-0 block w-full cursor-pointer truncate border-0 bg-transparent px-3 py-1 text-left;
+    @apply m-0 flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3 py-1 text-left;
     color: var(--theme-color-menu-item-text);
     font: inherit;
+  }
+
+  .context-menu-item__icon {
+    @apply h-4 w-4 shrink-0;
+    color: currentColor;
+  }
+
+  .context-menu-item__label {
+    @apply m-0 min-w-0 truncate p-0;
   }
 
   .context-menu-item:hover:not(:disabled),
@@ -528,6 +537,149 @@
     font-size: var(--theme-font-size-base);
   }
 
+  .specs-view {
+    @apply flex min-h-0 flex-1 flex-col gap-4 overflow-auto;
+  }
+
+  .specs-view__message {
+    @apply m-0;
+    color: var(--theme-color-text-muted);
+  }
+
+  .specs-view__message--error {
+    color: var(--theme-color-danger);
+  }
+
+  .specs-view__reference {
+    @apply m-0;
+    color: var(--theme-color-text-muted);
+  }
+
+  .spec-change {
+    @apply flex flex-col gap-3;
+  }
+
+  .spec-change__title {
+    @apply m-0 flex items-center gap-2;
+    font-size: var(--theme-font-size-base);
+  }
+
+  .spec-change__archived {
+    @apply rounded px-1.5 text-xs font-normal;
+    border: 1px solid var(--theme-color-todo-item-border);
+    color: var(--theme-color-text-muted);
+  }
+
+  .spec-file {
+    @apply flex flex-col gap-1;
+    border-top: 1px solid var(--theme-color-table-border);
+  }
+
+  .spec-file__path {
+    @apply m-0 font-normal;
+    color: var(--theme-color-text-muted);
+    font-family: var(--theme-font-family-mono);
+    font-size: var(--theme-font-size-base);
+  }
+
+  .spec-file__frontmatter {
+    @apply m-0 rounded px-2 py-1 text-xs whitespace-pre-wrap;
+    background-color: var(--theme-color-code-bg);
+    color: var(--theme-color-text-muted);
+    font-family: var(--theme-font-family-mono);
+  }
+
+  /* Markdown rendered read-only (MarkdownView): text spacing, not structural. */
+  .markdown-view {
+    color: var(--theme-color-text);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-view > :first-child {
+    margin-top: 0;
+  }
+
+  .markdown-view > :last-child {
+    margin-bottom: 0;
+  }
+
+  .markdown-view :is(h1, h2, h3, h4, h5, h6) {
+    @apply mb-2 mt-4 font-semibold;
+  }
+
+  .markdown-view h1 {
+    @apply text-xl;
+  }
+
+  .markdown-view h2 {
+    @apply text-lg;
+  }
+
+  .markdown-view :is(h3, h4, h5, h6) {
+    @apply text-base;
+  }
+
+  .markdown-view :is(p, ul, ol, pre, table, blockquote) {
+    @apply mb-2 mt-0;
+  }
+
+  .markdown-view :is(ul, ol) {
+    @apply pl-6;
+  }
+
+  .markdown-view ul {
+    list-style: disc;
+  }
+
+  .markdown-view ol {
+    list-style: decimal;
+  }
+
+  .markdown-view li.task-list-item {
+    list-style: none;
+  }
+
+  .markdown-view a {
+    color: var(--theme-color-accent);
+  }
+
+  .markdown-view code {
+    @apply rounded px-1;
+    background-color: var(--theme-color-code-bg);
+    font-family: var(--theme-font-family-mono);
+    font-size: 0.9em;
+  }
+
+  .markdown-view pre {
+    @apply overflow-auto rounded p-2;
+    background-color: var(--theme-color-code-bg);
+  }
+
+  .markdown-view pre code {
+    @apply p-0;
+    background-color: transparent;
+  }
+
+  .markdown-view blockquote {
+    @apply pl-3;
+    border-left: 3px solid var(--theme-color-table-border);
+    color: var(--theme-color-text-muted);
+  }
+
+  .markdown-view table {
+    border-collapse: collapse;
+  }
+
+  .markdown-view :is(th, td) {
+    @apply px-2 py-1;
+    border: 1px solid var(--theme-color-table-border);
+  }
+
+  .markdown-view th {
+    background-color: var(--theme-color-table-header-bg);
+  }
+
   .terminal-view {
     @apply h-full w-full;
   }
@@ -583,12 +735,19 @@
   }
 
   /* Every level is indented, including the top one. */
+  /* Only a slight vertical gap between items, at every level (no margins or paddings). */
   .todo-list {
-    @apply m-0 list-none p-0;
+    @apply m-0 flex list-none flex-col gap-1 p-0;
   }
 
+  .todo-item {
+    @apply m-0 flex flex-col gap-1 p-0;
+  }
+
+  /* Each item in a slightly rounded frame. */
   .todo-item__row {
-    @apply flex min-w-0 cursor-pointer flex-col rounded-md px-1 py-1 outline-none;
+    @apply flex min-w-0 cursor-pointer flex-col rounded-md border border-solid px-1 py-1 outline-none;
+    border-color: var(--theme-color-todo-item-border);
   }
 
   /* Two lines per row: toggle, type and name; then the status on the right. */
@@ -648,17 +807,25 @@
     color: var(--theme-color-text);
   }
 
+  /* Type of the item as its icon, in the color of the type. */
   .todo-item__type {
-    @apply shrink-0 rounded px-1.5 uppercase;
-    border: 1px solid var(--theme-color-table-border);
-    color: var(--theme-color-text-muted);
-    font-size: var(--theme-font-size-small);
-    font-weight: var(--theme-font-weight-bold);
+    @apply m-0 inline-flex shrink-0 items-center p-0;
+  }
+
+  .todo-item__type svg {
+    @apply h-4 w-4;
   }
 
   .todo-item__type--epic {
-    border-color: var(--theme-color-accent);
-    color: var(--theme-color-accent);
+    color: var(--theme-color-item-epic);
+  }
+
+  .todo-item__type--macro {
+    color: var(--theme-color-item-macro);
+  }
+
+  .todo-item__type--task {
+    color: var(--theme-color-item-task);
   }
 
   .todo-item__name {
@@ -680,6 +847,47 @@
     @apply shrink-0;
     color: var(--theme-color-text-muted);
     font-size: var(--theme-font-size-small);
+  }
+
+  /* Third line (macros): branch and issue with their GitHub assignees, and the mark of a
+     spec pending approval. */
+  .todo-item__line--github {
+    color: var(--theme-color-text-muted);
+    font-size: var(--theme-font-size-small);
+  }
+
+  .todo-item__github {
+    @apply m-0 inline-flex min-w-0 items-center gap-1 p-0;
+  }
+
+  .todo-item__github--branch {
+    @apply shrink;
+  }
+
+  .todo-item__github--issue {
+    @apply shrink-0;
+  }
+
+  .todo-item__github-icon {
+    @apply h-3.5 w-3.5 shrink-0;
+  }
+
+  .todo-item__github-text {
+    @apply min-w-0 truncate;
+  }
+
+  .todo-item__assignees {
+    @apply shrink-0;
+    color: var(--theme-color-accent);
+  }
+
+  .todo-item__spec-pending {
+    @apply m-0 ml-auto inline-flex shrink-0 items-center p-0;
+    color: var(--theme-color-warning);
+  }
+
+  .todo-item__spec-pending svg {
+    @apply h-4 w-4;
   }
 
   /* ---------- File explorer (right column of the project view) ---------- */

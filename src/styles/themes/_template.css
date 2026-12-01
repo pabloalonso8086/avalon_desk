@@ -79,12 +79,21 @@
   --theme-color-table-header-bg: ;
   --theme-color-table-row-hover-bg: ;
   --theme-color-table-row-selected-bg: ;
+  --theme-color-todo-item-border: ;
+
+  /* Item types (icon of the ToDo list) */
+  --theme-color-item-epic: ;
+  --theme-color-item-macro: ;
+  --theme-color-item-task: ;
 
   /* Terminal (minion) */
   --theme-color-terminal-bg: ;
   --theme-color-terminal-text: ;
   --theme-color-terminal-cursor: ;
   --theme-color-terminal-selection-bg: ;
+
+  /* Markdown (Specs tab): code blocks, inline code and frontmatter */
+  --theme-color-code-bg:;
 
   /* Scrollbar */
   --theme-color-scrollbar-thumb: ;

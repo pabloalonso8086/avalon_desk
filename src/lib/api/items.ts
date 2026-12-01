@@ -23,6 +23,12 @@ export type MacroNode = {
   repo_id: number | null;
   /** Local folder of its repo. Null without repo or without path. */
   repo_path: string | null;
+  /** Logins assigned to its GitHub issue. */
+  issue_assignees: string[];
+  /** Logins assigned to the open pull request of its branch. */
+  pr_assignees: string[];
+  /** Its Faro spec is a draft, waiting for approval. */
+  spec_pending: boolean;
   tasks: TaskNode[];
 };
 
@@ -62,7 +68,18 @@ export type TodoNode = {
   repo_path: string | null;
   /** Name of that repo, as its terminal shows it. Null without repo. */
   repo_name: string | null;
+  /** What the item is on GitHub. Only macros have it (tasks share their macro's). */
+  github: TodoGithub | null;
   children: TodoNode[];
+};
+
+/** Branch and issue of a macro, with their assignees on GitHub. */
+export type TodoGithub = {
+  branch: string | null;
+  issue: string | null;
+  issueAssignees: string[];
+  prAssignees: string[];
+  specPending: boolean;
 };
 
 /** Name of each repo of the project, by id (see `repoDisplayName`). */
@@ -88,6 +105,7 @@ function taskNode(task: TaskNode, macro: MacroNode, repoNames: RepoNames): TodoN
     repo_id: macro.repo_id,
     repo_path: macro.repo_path,
     repo_name: nameOf(repoNames, macro.repo_id),
+    github: null,
     children: [],
   };
 }
@@ -102,6 +120,13 @@ function macroNode(macro: MacroNode, repoNames: RepoNames): TodoNode {
     repo_id: macro.repo_id,
     repo_path: macro.repo_path,
     repo_name: nameOf(repoNames, macro.repo_id),
+    github: {
+      branch: macro.branch,
+      issue: macro.issue,
+      issueAssignees: macro.issue_assignees,
+      prAssignees: macro.pr_assignees,
+      specPending: macro.spec_pending,
+    },
     children: macro.tasks.map((task) => taskNode(task, macro, repoNames)),
   };
 }
@@ -116,6 +141,7 @@ function epicNode(epic: EpicNode, repoNames: RepoNames): TodoNode {
     repo_id: null,
     repo_path: null,
     repo_name: null,
+    github: null,
     children: epic.macros.map((macro) => macroNode(macro, repoNames)),
   };
 }

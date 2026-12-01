@@ -4,6 +4,7 @@ import { ContextMenuItem } from "~/components/context-menu/ContextMenuItem";
 import { useGithubSync } from "~/components/github/GithubSyncProvider";
 import { useTranslation } from "~/i18n";
 import type { ProjectMenuEntry } from "~/lib/api/projects";
+import { RefreshIcon } from "./RefreshIcon";
 
 /**
  * Context menu of a sidebar project. For now only *Refresh*: synchronizes the project
@@ -25,6 +26,7 @@ export function ProjectContextMenu({
     <ContextMenu at={at} label={t("label")} onClose={onClose}>
       <ContextMenuItem
         label={t("refresh")}
+        icon={<RefreshIcon />}
         disabled={!project.has_repos || syncing.has(project.id)}
         onSelect={() => sync(project.id)}
         onClose={onClose}

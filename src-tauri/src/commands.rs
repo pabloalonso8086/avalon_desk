@@ -261,6 +261,19 @@ pub fn github_sync_state(app: AppHandle) -> crate::github_sync::SyncState {
     crate::github_sync::state(&app)
 }
 
+/// Faro specs of a macro, read from GitHub (see `faro_specs`).
+#[tauri::command]
+pub async fn macro_specs(app: AppHandle, macro_id: i64) -> Result<crate::faro_specs::MacroSpecs, String> {
+    let target = {
+        let db = app.state::<Database>();
+        let conn = db.0.lock().map_err(to_message)?;
+        crate::faro_specs::macro_repo(&conn, macro_id)?
+    };
+    tauri::async_runtime::spawn_blocking(move || crate::faro_specs::read(target))
+        .await
+        .map_err(to_message)?
+}
+
 /// GitHub accounts of Avalon (only their logins: the tokens stay in `gh`).
 #[tauri::command]
 pub fn list_github_accounts(db: State<'_, Database>) -> Result<Vec<GithubAccount>, String> {

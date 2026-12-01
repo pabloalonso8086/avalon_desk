@@ -93,6 +93,9 @@ Campos comunes más:
 | `issue` | TEXT | Issue del cambio en el repositorio (`#N`). Ese issue es la propia macro, no una tarea (ver *Sincronización con GitHub*) |
 | `repo_id` | INTEGER FK → `repos.id` | Repo al que pertenecen la rama y el issue. Solo repos de su proyecto |
 | `branch_on_github` | INTEGER (0/1) | 1 cuando la rama se ha visto en GitHub. Solo estas macros se cierran si la rama desaparece de GitHub |
+| `issue_assignees` | TEXT | Logins asignados a su issue en GitHub, separados por comas. NULL: nadie. Migración `007_macro_github_details.sql` |
+| `pr_assignees` | TEXT | Logins asignados al pull request abierto de su rama, separados por comas. NULL: sin PR abierto o sin asignados |
+| `spec_pending` | INTEGER (0/1) | 1 mientras el cambio de Faro de su rama está en `borrador`: la spec espera aprobación |
 | `github_issues` | INTEGER (0/1) | Obsoleto: marcaba la macro *Issues* de versiones anteriores, que agrupaba los issues sin rama. Ya no se crea; la sincronización ignora esas macros |
 
 Debe rellenarse exactamente uno de los dos campos, `project_id` o `epic_id`.
@@ -289,6 +292,7 @@ Faro es el harness SDD (plugin de Claude Code) con el que se trabajan los cambio
 
 - **Detección:** un repositorio usa Faro si su `path` tiene `faro/ESTADO.md` (layout actual: cambios en `faro/gestion/cambios/changes/<slug>/`, registro en `faro/gestion/tareas/<N>.json`) o `ESTADO.md` y `gestion/` en la raíz (layout heredado: `gestion/cambios/changes/<slug>/`). Los cambios archivados están en `changes/archive/<slug>/`.
 - **Macro ↔ cambio:** la macro es el cambio cuyo `proposal.md` tiene en su frontmatter `issue: <N>`, con `N` el issue de la macro (`macros.issue`). Si la macro no tiene issue, se usa el número de su rama (`<tipo>/<N>-<slug>`).
+- **Specs de una macro** (pestaña *Specs* del minion, `faro_specs.rs`): se leen de GitHub con `gh` y la cuenta del repositorio, de la rama de la macro si está en GitHub (`branch_on_github`) o, si no, de la rama por defecto. La carpeta de gestión es `faro/gestion` o, en el layout heredado, `gestion` (la que tenga `cambios/`). Los cambios de la macro salen, por este orden (gana el primero que encuentra alguno): de `<gestion>/tareas/<N>.json` (`cambios[].slug`); del slug de la rama (`<tipo>/<N>-<slug>`); de los `changes/*/proposal.md` activos con `issue: <N>` en el frontmatter. De cada cambio (`changes/<slug>/` o `changes/archive/<slug>/`) se leen sus `.md` y el ADR que indica `decision:` en el `proposal.md` (`<gestion>/decisions/<fichero>`). Códigos de error: `specs_no_github`, `specs_no_faro`, `github_no_account`.
 - **Harness sin IA:** Avalon ejecuta `node <installPath>/hooks/harness.js <comando>` en `repos.path`. `installPath` sale de `~/.claude/plugins/installed_plugins.json` (`faro@…`): la entrada `project` cuyo `projectPath` es el del repositorio o, si no hay, la `user`. Así se respeta la versión de Faro de cada repositorio.
   - **Iniciar el cambio** (de *Triage* a *Backlog*): `asignar-tarea --tipo <tipo> --hito backlog …` crea el issue y Avalon guarda `#N` en `macros.issue`. Después, `rama <tipo> "<descripción>" --issue <N>` crea y publica la rama `<tipo>/<N>-<slug>` desde `develop`, y Avalon la guarda en `macros.branch`.
   - Tras cada llamada se sincroniza el repositorio.
@@ -343,6 +347,10 @@ Modelo de Faro: **un cambio = un issue = una rama = una macro**. Los issues nunc
   - Rama que desaparece: su macro pasa a *Done* si se fusionó un pull request suyo, o a *Canceled* si no. Solo afecta a macros cuya rama se vio en GitHub (`branch_on_github`), así que una rama solo local nunca cierra su macro.
   - Issue cerrado: su macro pasa a *Done* si se completó, o a *Canceled* si es *not planned*, duplicado o ya no existe.
   - Issue reabierto: si su macro estaba cerrada, vuelve a *Backlog*, salvo que se cerrase porque su rama desapareció (fusionada o borrada): entonces manda la rama.
+- **Datos para la lista ToDo** (se reescriben en cada sincronización, por macro del repositorio):
+  - `issue_assignees`: assignees de su issue mientras está abierto (si se cierra, se conservan los últimos).
+  - `pr_assignees`: assignees del pull request abierto de su rama (solo PR del propio repositorio, no de forks).
+  - `spec_pending`: si el repositorio usa Faro (`faro/gestion/cambios` o `gestion/cambios` en la rama por defecto), para cada rama `<tipo>/<N>-<slug>` se lee en esa rama `<gestion>/tareas/<N>.json`: pendiente si algún cambio está en `borrador`. Si el registro no existe o no lista cambios, se lee el `estado` del frontmatter de `<gestion>/cambios/changes/<slug>/proposal.md` (sin `estado`, Faro lo toma como `borrador`). Sin registro ni proposal, no está pendiente. Coste: una o dos llamadas por rama con número en cada sincronización.
 - **Macros *Issues* de versiones anteriores** (`github_issues = 1`): la sincronización las ignora y no crea más.
 - **Lo que no se toca:** los estados abiertos, épicas, fechas límite, etiquetas y notas son de Avalon. Una macro ya existente no cambia de nombre (tampoco si cambia el título de su issue).
 - Al terminar, el backend envía el evento `github-sync-finished` (con los errores por proyecto) y las vistas recargan sus ítems.

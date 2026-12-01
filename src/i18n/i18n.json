@@ -635,11 +635,13 @@
     "languages": {
       "en": {
         "label": "Item tabs",
-        "notes": "Notes"
+        "notes": "Notes",
+        "specs": "Specs"
       },
       "es": {
         "label": "Pestañas del ítem",
-        "notes": "Notas"
+        "notes": "Notas",
+        "specs": "Specs"
       }
     }
   },
@@ -894,6 +896,82 @@
         "question": "¿Quieres continuar?",
         "confirm": "Cambiar estado",
         "cancel": "Volver"
+      }
+    }
+  },
+  "specsView": {
+    "languages": {
+      "en": {
+        "loading": "Loading specs from GitHub…",
+        "loadError": "Could not read the specs",
+        "empty": "This macro has no Faro specs yet",
+        "reference": "Read from",
+        "specs_no_github": "The macro has no GitHub repository",
+        "specs_no_faro": "The repository does not use Faro",
+        "github_no_account": "No GitHub account can read this repository",
+        "github_gh_not_found": "The GitHub CLI (gh) is not installed"
+      },
+      "es": {
+        "loading": "Leyendo las specs de GitHub…",
+        "loadError": "No se han podido leer las specs",
+        "empty": "Esta macro aún no tiene specs de Faro",
+        "reference": "Leído de",
+        "specs_no_github": "La macro no tiene repositorio de GitHub",
+        "specs_no_faro": "El repositorio no usa Faro",
+        "github_no_account": "Ninguna cuenta de GitHub puede leer este repositorio",
+        "github_gh_not_found": "La CLI de GitHub (gh) no está instalada"
+      }
+    }
+  },
+  "specChange": {
+    "languages": {
+      "en": {
+        "archived": "Archived",
+        "empty": "This change has no markdown files"
+      },
+      "es": {
+        "archived": "Archivado",
+        "empty": "Este cambio no tiene ficheros markdown"
+      }
+    }
+  },
+  "todoItemBranch": {
+    "languages": {
+      "en": {
+        "label": "Branch"
+      },
+      "es": {
+        "label": "Rama"
+      }
+    }
+  },
+  "todoItemIssue": {
+    "languages": {
+      "en": {
+        "label": "Issue"
+      },
+      "es": {
+        "label": "Issue"
+      }
+    }
+  },
+  "todoItemAssignees": {
+    "languages": {
+      "en": {
+        "label": "Assigned to"
+      },
+      "es": {
+        "label": "Asignado a"
+      }
+    }
+  },
+  "todoItemSpecPending": {
+    "languages": {
+      "en": {
+        "label": "Spec pending approval"
+      },
+      "es": {
+        "label": "Spec pendiente de aprobar"
       }
     }
   }

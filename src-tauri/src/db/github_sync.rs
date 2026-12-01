@@ -50,6 +50,10 @@ pub struct RepoSnapshot {
     pub ended_issues: HashMap<i64, IssueEnd>,
     /// Tracked branches that disappeared after a merged pull request.
     pub merged_branches: HashSet<String>,
+    /// Assignees of the open pull request of each branch that has one.
+    pub pull_assignees: HashMap<String, Vec<String>>,
+    /// Branches whose Faro change is a draft: its spec waits for approval.
+    pub spec_pending: HashSet<String>,
 }
 
 /// A macro of the repo, as the sync sees it.
@@ -168,8 +172,43 @@ pub fn apply(conn: &Connection, snapshot: &RepoSnapshot) -> Result<(), ItemError
         }
     }
 
+    apply_details(&tx, snapshot)?;
     tx.commit()?;
     Ok(())
+}
+
+/// What the ToDo list shows of each macro of the repo: assignees of its open issue and
+/// of the open pull request of its branch, and whether its Faro spec waits for approval.
+/// The assignees of an issue that is no longer open are kept.
+fn apply_details(conn: &Connection, snapshot: &RepoSnapshot) -> rusqlite::Result<()> {
+    let mut stmt = conn.prepare(
+        "SELECT id, issue, branch, branch_on_github FROM macros WHERE repo_id = ?1 AND github_issues = 0",
+    )?;
+    let rows: Vec<(i64, Option<String>, Option<String>, bool)> = stmt
+        .query_map([snapshot.repo_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, issue, branch, on_github) in rows {
+        let number = issue.as_deref().and_then(issue_number);
+        if let Some(open) = number.and_then(|n| snapshot.open_issues.iter().find(|i| i.number == n)) {
+            conn.execute(
+                "UPDATE macros SET issue_assignees = ?1 WHERE id = ?2",
+                params![logins(&open.assignees), id],
+            )?;
+        }
+        let branch = branch.filter(|_| on_github);
+        let pr_assignees = branch.as_ref().and_then(|b| snapshot.pull_assignees.get(b)).and_then(|a| logins(a));
+        let pending = branch.as_ref().is_some_and(|b| snapshot.spec_pending.contains(b));
+        conn.execute(
+            "UPDATE macros SET pr_assignees = ?1, spec_pending = ?2 WHERE id = ?3",
+            params![pr_assignees, pending, id],
+        )?;
+    }
+    Ok(())
+}
+
+/// Logins as stored: comma separated, `None` when there are none.
+fn logins(list: &[String]) -> Option<String> {
+    (!list.is_empty()).then(|| list.join(","))
 }
 
 /// Macros of the repo, by id. The "Issues" macros of older versions are left out.
@@ -250,7 +289,7 @@ fn branch_of_issue<'a>(issue: &OpenIssue, branches: &'a [String]) -> Option<&'a 
 
 /// Issue number in a branch name: `<number>-…` or `<prefix>/<number>-…`
 /// (`feat/109-signal-url` → 109).
-fn branch_number(branch: &str) -> Option<i64> {
+pub(crate) fn branch_number(branch: &str) -> Option<i64> {
     let name = match branch.split_once('/') {
         Some((_, rest)) => rest,
         None => branch,
@@ -320,6 +359,7 @@ mod tests {
             number,
             title: title.to_string(),
             branches: branches.iter().map(|b| b.to_string()).collect(),
+            assignees: Vec::new(),
         }
     }
 
@@ -502,6 +542,31 @@ mod tests {
         assert_eq!(branch_number("115-plain"), Some(115));
         assert_eq!(branch_number("x/115"), None);
         assert_eq!(branch_number("feat/-x"), None);
+    }
+
+    #[test]
+    fn keeps_assignees_and_pending_specs() {
+        let conn = open_in_memory();
+        let repo = setup(&conn);
+        let mut open = issue(5, "Five", &[]);
+        open.assignees = vec!["alice".to_string(), "bob".to_string()];
+        let mut first = snapshot(repo, &["feat/5-x"], vec![open]);
+        first.pull_assignees.insert("feat/5-x".to_string(), vec!["carol".to_string()]);
+        first.spec_pending.insert("feat/5-x".to_string());
+        apply(&conn, &first).unwrap();
+        let details = || -> (Option<String>, Option<String>, bool) {
+            conn.query_row(
+                "SELECT issue_assignees, pr_assignees, spec_pending FROM macros WHERE branch = 'feat/5-x'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(details(), (Some("alice,bob".into()), Some("carol".into()), true));
+
+        // Nobody assigned to the issue now, no open pull request and the spec approved.
+        apply(&conn, &snapshot(repo, &["feat/5-x"], vec![issue(5, "Five", &[])])).unwrap();
+        assert_eq!(details(), (None, None, false));
     }
 
     #[test]

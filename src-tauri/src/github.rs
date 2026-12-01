@@ -41,6 +41,8 @@ pub struct OpenIssue {
     pub number: i64,
     pub title: String,
     pub branches: Vec<String>,
+    /// Logins assigned to the issue.
+    pub assignees: Vec<String>,
 }
 
 /// How an issue that is no longer open ended.
@@ -91,6 +93,96 @@ pub fn work_branches(token: &str, repo: &RepoName) -> Result<Vec<String>, String
         .collect())
 }
 
+/// Default branch of the repo on GitHub.
+pub fn default_branch(token: &str, repo: &RepoName) -> Result<String, String> {
+    let output = gh(token, &["api", &format!("repos/{}/{}", repo.owner, repo.name), "--jq", ".default_branch"])?;
+    lines(&output).into_iter().next().ok_or_else(|| "no default branch".to_string())
+}
+
+/// Paths of every file (blob) of the repo at `reference` (branch, tag or commit).
+pub fn file_paths(token: &str, repo: &RepoName, reference: &str) -> Result<Vec<String>, String> {
+    let path = format!(
+        "repos/{}/{}/git/trees/{}?recursive=1",
+        repo.owner,
+        repo.name,
+        percent_encode(reference)
+    );
+    Ok(lines(&gh(token, &["api", &path, "--jq", ".tree[] | select(.type == \"blob\") | .path"])?))
+}
+
+/// Text of a file of the repo at `reference` (branch, tag or commit).
+pub fn file_text(token: &str, repo: &RepoName, path: &str, reference: &str) -> Result<String, String> {
+    let path: Vec<String> = path.split('/').map(percent_encode).collect();
+    let url = format!(
+        "repos/{}/{}/contents/{}?ref={}",
+        repo.owner,
+        repo.name,
+        path.join("/"),
+        percent_encode(reference)
+    );
+    gh(token, &["api", &url, "-H", "Accept: application/vnd.github.raw"])
+}
+
+/// Text of a file of the repo at `reference`, or `None` if it does not exist there.
+pub fn file_text_if_exists(token: &str, repo: &RepoName, path: &str, reference: &str) -> Result<Option<String>, String> {
+    match file_text(token, repo, path, reference) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if is_not_found(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether a file or folder exists in the repo at `reference`.
+pub fn path_exists(token: &str, repo: &RepoName, path: &str, reference: &str) -> Result<bool, String> {
+    let path: Vec<String> = path.split('/').map(percent_encode).collect();
+    let url = format!(
+        "repos/{}/{}/contents/{}?ref={}",
+        repo.owner,
+        repo.name,
+        path.join("/"),
+        percent_encode(reference)
+    );
+    match gh(token, &["api", &url, "--silent"]) {
+        Ok(_) => Ok(true),
+        Err(error) if is_not_found(&error) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// Error of `gh api` for a path that does not exist.
+fn is_not_found(error: &str) -> bool {
+    error.contains("HTTP 404")
+}
+
+/// Assignees of the open pull requests of the repo (not from forks), by head branch.
+/// A branch with an open pull request and nobody assigned has an empty list.
+pub fn open_pull_assignees(token: &str, repo: &RepoName) -> Result<HashMap<String, Vec<String>>, String> {
+    let full_name = format!("{}/{}", repo.owner, repo.name).to_ascii_lowercase();
+    let jq = format!(
+        r#".[] | select((.head.repo.full_name // "" | ascii_downcase) == "{full_name}") | .head.ref + "\t" + ([.assignees[].login] | join(","))"#
+    );
+    let path = format!("repos/{}/{}/pulls?state=open&per_page=100", repo.owner, repo.name);
+    let output = gh(token, &["api", "--paginate", &path, "--jq", &jq])?;
+    Ok(parse_pull_assignees(&output))
+}
+
+fn parse_pull_assignees(output: &str) -> HashMap<String, Vec<String>> {
+    let mut pulls: HashMap<String, Vec<String>> = HashMap::new();
+    for line in output.lines() {
+        let (branch, logins) = line.split_once('\t').unwrap_or((line, ""));
+        if branch.is_empty() {
+            continue;
+        }
+        let assignees = pulls.entry(branch.to_string()).or_default();
+        for login in logins.split(',').map(str::trim).filter(|login| !login.is_empty()) {
+            if !assignees.iter().any(|a| a == login) {
+                assignees.push(login.to_string());
+            }
+        }
+    }
+    pulls
+}
+
 pub fn is_main_branch(branch: &str) -> bool {
     MAIN_BRANCHES.contains(&branch)
 }
@@ -102,6 +194,7 @@ const OPEN_ISSUES_QUERY: &str = "query($owner: String!, $name: String!, $cursor:
       nodes {
         number
         title
+        assignees(first: 10) { nodes { login } }
         linkedBranches(first: 10) { nodes { ref { name } } }
         closedByPullRequestsReferences(first: 10, includeClosedPrs: true) { nodes { headRefName } }
       }
@@ -158,7 +251,14 @@ fn parse_open_issues(page: &Value) -> Vec<OpenIssue> {
                     branches.push(name.to_string());
                 }
             }
-            Some(OpenIssue { number, title, branches })
+            let assignees = node["assignees"]["nodes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|n| n["login"].as_str())
+                .map(str::to_string)
+                .collect();
+            Some(OpenIssue { number, title, branches, assignees })
         })
         .collect()
 }
@@ -483,6 +583,7 @@ mod tests {
         let page: Value = serde_json::from_str(
             r#"{"nodes": [{
                 "number": 7, "title": "Login",
+                "assignees": {"nodes": [{"login": "alice"}]},
                 "linkedBranches": {"nodes": [{"ref": {"name": "feat/login"}}]},
                 "closedByPullRequestsReferences": {"nodes": [{"headRefName": "feat/login"}, {"headRefName": "fix/login"}]}
             }]}"#,
@@ -494,8 +595,17 @@ mod tests {
                 number: 7,
                 title: "Login".to_string(),
                 branches: vec!["feat/login".to_string(), "fix/login".to_string()],
+                assignees: vec!["alice".to_string()],
             }]
         );
+    }
+
+    #[test]
+    fn reads_pull_assignees_by_branch() {
+        let pulls = parse_pull_assignees("feat/1-a\talice,bob\nfix/2-b\t\nfeat/1-a\tbob,carol\n");
+        assert_eq!(pulls["feat/1-a"], vec!["alice", "bob", "carol"]);
+        assert!(pulls["fix/2-b"].is_empty());
+        assert_eq!(pulls.len(), 2);
     }
 
     #[test]

@@ -1,8 +1,16 @@
+import { ItemTypeIcon } from "~/components/items/ItemTypeIcon";
 import { useTranslation } from "~/i18n";
 import type { ItemType } from "~/lib/api/items";
 
-/** Badge with the type of a ToDo item: epic, macro or task. */
+/**
+ * Type of a ToDo item as its icon, in the color of the type: epic blue, macro orange,
+ * task green. The translated type name is its tooltip and accessible name.
+ */
 export function TodoItemType({ type }: { type: ItemType }) {
   const t = useTranslation("todoItemType");
-  return <span className={`todo-item__type todo-item__type--${type}`}>{t(type)}</span>;
+  return (
+    <span className={`todo-item__type todo-item__type--${type}`} title={t(type)} role="img" aria-label={t(type)}>
+      <ItemTypeIcon type={type} />
+    </span>
+  );
 }

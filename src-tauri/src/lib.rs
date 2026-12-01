@@ -4,6 +4,7 @@ mod commands;
 mod db;
 mod explorer;
 mod explorer_watch;
+mod faro_specs;
 mod git;
 mod github;
 mod github_sync;
@@ -73,6 +74,7 @@ pub fn run() {
             commands::current_branch,
             commands::github_sync,
             commands::github_sync_state,
+            commands::macro_specs,
             commands::list_github_accounts,
             commands::list_gh_logins,
             commands::open_gh_login,

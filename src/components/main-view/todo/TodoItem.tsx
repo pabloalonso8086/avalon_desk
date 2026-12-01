@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { DragEvent, KeyboardEvent } from "react";
 import type { TodoNode } from "~/lib/api/items";
 import { isDraggable, useTodoDrag } from "./TodoDragProvider";
+import { TodoItemGithub } from "./TodoItemGithub";
 import { TodoItemRepo } from "./TodoItemRepo";
 import { TodoItemStatus } from "./TodoItemStatus";
 import { TodoItemToggle } from "./TodoItemToggle";
@@ -9,9 +10,10 @@ import { TodoItemType } from "./TodoItemType";
 import { TodoList } from "./TodoList";
 
 /**
- * One epic, macro or task, with its lower items nested below. Its row has two lines:
- * toggle, type and name on the first; on the second, its repo (named as its terminal)
- * on the left, if it has one, and its status on the right.
+ * One epic, macro or task, with its lower items nested below. Its row has up to three
+ * lines: toggle, type and name on the first; on the second, its repo (named as its
+ * terminal) on the left, if it has one, and its status on the right; on the third, only
+ * for macros, its branch and issue with their GitHub assignees (`TodoItemGithub`).
  * Items with children can be collapsed and expanded. Name and status come from the
  * database and are shown as they are (not translated).
  * Clicking the row (or Enter/Space on it) selects the item. Double-clicking it (or F2)
@@ -113,6 +115,7 @@ export function TodoItem({
           {item.repo_name && <TodoItemRepo name={item.repo_name} />}
           <TodoItemStatus name={item.status_name} />
         </div>
+        {item.github && <TodoItemGithub github={item.github} />}
       </div>
       {hasChildren && expanded && <TodoList items={item.children} selectedKey={selectedKey} onSelect={onSelect} onEdit={onEdit} />}
     </li>
