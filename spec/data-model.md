@@ -19,7 +19,7 @@ Fuente: `initial_prompt.md`. Implementación actual: `src-tauri/migrations/`.
   - `notes/`: notas en Markdown.
   - `docs/`: **reservada** para futuros documentos adjuntos externos. No usar ese nombre para nada más.
 - Todos los documentos que genera la app son **Markdown (`.md`)**, salvo que se especifique lo contrario.
-- Los ítems **no se borran**, solo se cierran (*Done*, *Published* o *Canceled*). Más adelante se valorará un purgador según la carga de la app.
+- Los ítems **no se borran**, solo se cierran (*Done*, *Published* o *Canceled*). Más adelante se valorará un purgador según la carga de la app. Única excepción: una macro fusionada con otra (ver *Vincular rama e issue a una macro*).
 
 ## Configuración
 
@@ -242,7 +242,7 @@ Un ítem nuevo también aplica estas reglas, así que puede reabrir el superior.
 - Cada ítem tiene un fichero Markdown en la carpeta de notas, llamado `<item_type>_<id>.md`; por ejemplo, `project_12.md`. Si no existe, se crea la primera vez que se abre.
 - La carpeta de notas se configura en `settings.json`. Por defecto es `notes/`, junto al ejecutable.
 - Si se renombra un ítem, su fichero de notas se mantiene asociado a él: el nombre del fichero usa el `id`, que no cambia.
-- Como los ítems no se borran, sus notas tampoco.
+- Como los ítems no se borran, sus notas tampoco. Al fusionar una macro con otra, sus notas se añaden al final de las de la otra (tras una línea en blanco) y su fichero se borra.
 
 #### Cambio de carpeta de notas
 
@@ -296,7 +296,19 @@ Faro es el harness SDD (plugin de Claude Code) con el que se trabajan los cambio
 - **Harness sin IA:** Avalon ejecuta `node <installPath>/hooks/harness.js <comando>` en `repos.path`. `installPath` sale de `~/.claude/plugins/installed_plugins.json` (`faro@…`): la entrada `project` cuyo `projectPath` es el del repositorio o, si no hay, la `user`. Así se respeta la versión de Faro de cada repositorio.
   - **Iniciar el cambio** (de *Triage* a *Backlog*): `asignar-tarea --tipo <tipo> --hito backlog …` crea el issue y Avalon guarda `#N` en `macros.issue`. Después, `rama <tipo> "<descripción>" --issue <N>` crea y publica la rama `<tipo>/<N>-<slug>` desde `develop`, y Avalon la guarda en `macros.branch`.
   - Tras cada llamada se sincroniza el repositorio.
-- **Specs desde las notas:** los requisitos se toman en las notas de la macro (`macro_<id>.md`). Avalon se las pasa a Faro escribiendo en la terminal del repositorio `/faro:cambio @<ruta de la nota>`, solo si Claude Code espera órdenes (estado *idle* o *done*). Más adelante se podrán pasar varios ficheros. Faro crea el `proposal.md`, las specs y los ADR.
+- **Specs desde las notas:** los requisitos se toman en las notas de la macro (`macro_<id>.md`). Avalon se las pasa a Faro escribiendo en la terminal del repositorio `/faro:cambio <slug> Specs: @"<ruta absoluta de la nota>"` (opción *Crear cambio desde specs* del menú contextual de la macro en el ToDo), solo si el repositorio tiene una terminal abierta (de cualquier macro) y Claude Code espera órdenes (estado *idle* o *done*). Más adelante se podrán pasar varios ficheros. Faro crea el `proposal.md`, las specs y los ADR.
+- **Vincular rama e issue a una macro** (`macro_link.rs`, `db/macro_merge.rs`): Faro elige su propio slug y crea la rama `<tipo>/<N>-<slug>`, así que la sincronización no sabría a qué macro pertenece y crearía otra. Para evitarlo:
+  - Cada terminal sabe su macro: la que la abrió y, después, la última que le envía una orden (acciones de Faro, *Crear cambio desde specs*). Si la macro se fusiona, la terminal pasa a la superviviente.
+  - El hook de Claude Code (`PostToolUse`, solo `Bash`) avisa a Avalon de cada comando que puede crear una rama o un issue (`harness.js rama|branch|asignar-tarea|asignar`, `git switch|checkout`, `gh issue create`), con su salida y la rama activa después.
+  - Crean rama: `harness.js rama|branch`, `git switch -c|-C|--create` y `git checkout -b|-B`. La rama es la activa tras el comando, salvo que esté separada o sea `main`, `develop` o `master`. Crean issue: `harness.js asignar-tarea|asignar` y `gh issue create`; el número sale de la URL `…/issues/<N>` de su salida o, si no, del número de la rama.
+  - Solo se rellena lo que la macro no tiene (nunca se cambia una rama o un issue ya puestos). La macro *Issues* obsoleta (`github_issues`) nunca se vincula ni se fusiona.
+  - **Fusión:** si otra macro del mismo repositorio ya tiene esa rama o ese issue (la sincronización la creó antes), las dos son el mismo cambio: la macro de la terminal se fusiona en ella y se borra. Sus tareas pasan a la superviviente; la superviviente toma su épica, rama, issue y fecha límite si no los tiene; conserva su nombre y slug; las notas se juntan (ver *Ficheros de notas*) y los estados se recalculan como al mover. Como mucho una fusión por comando.
+  - **A mano:** en el popup de la macro se puede seguir eligiendo la rama. Si la rama elegida ya es de otra macro del mismo repositorio, se guarda el resto de la edición, se fusiona en esa macro como arriba y queda seleccionada la superviviente.
+  - El hook se añade a `~/.claude/settings.json` al arrancar Avalon; Claude Code lo usa a partir de su siguiente arranque.
+- **Acciones de Faro en la terminal** (pestaña *Specs*, por cambio activo): Avalon escribe la orden en la terminal del repositorio de la macro y pulsa Enter (con una pequeña pausa para que Claude Code no lo tome como parte de un pegado). Solo en la terminal que abrió esa macro y si Claude Code espera órdenes (*idle* o *done*); al enviar, Avalon la muestra y da a Claude por ocupado. El estado del cambio sale del `estado` del `proposal.md` leído de GitHub (sin `estado` = `borrador`). Las órdenes (en castellano, el idioma de Faro; no son texto de interfaz) están en `src/lib/faro.ts`:
+  - **Revisar spec:** `/faro:revisar-spec <slug>` (veredicto APTA / NO APTA, solo lectura).
+  - **Aprobar** (solo `borrador`): Faro no tiene comando de aprobación; aprobar es poner `estado: aprobada` y `aprobada_por: <usuario git>` en el `proposal.md`. Avalon le pide a Claude que compruebe el rol (`harness.js role`) y que no queden `[CLARIFICAR]`, que lo apruebe con el usuario git de la persona (`harness.js identity`, nunca Claude), actualice el registro de `tareas`, valide (`harness.js specs validar`) y haga commit y push a la rama. Si algo falla, no aprueba.
+  - **Aplicar** (solo `aprobada`): `/faro:aplicar <slug>` (genera `tasks.md` si falta e implementa).
 - **Estado derivado** de cada macro: se calcula en cada sincronización a partir de Faro y GitHub, en este orden (gana el primero que se cumple):
   1. Cambio archivado → *Published*.
   2. Rama fusionada o issue completado → *Done*.
@@ -326,6 +338,7 @@ GitHub es la fuente de verdad principal (ver *Fuente de verdad*). La app lee Git
 - **Cuándo** (en los dos sentidos: lo que se hace en Faro o en GitHub llega a Avalon sin refrescar a mano):
   - Al arrancar la app y cada `github.sync_interval_minutes` minutos (`settings.json`), como red de seguridad.
   - Al pulsar el icono de GitHub de un proyecto en el sidebar o *Refresh* en su menú contextual (solo ese proyecto).
+    - *Refresh* además actualiza el clon local de cada repo que tenga carpeta (`repos.path`): `git fetch --all --prune` y avance rápido (`merge --ff-only`) de la rama activa hacia su upstream. Nunca hace merge ni toca cambios locales: si la rama ha divergido o los cambios locales se sobrescribirían, git lo rechaza y el error sale como `owner/repo (carpeta): mensaje`. Sin upstream o con HEAD desacoplado solo hace fetch. Se autentica con el token de la cuenta del repo (solo hacia github.com por HTTPS, por variables de entorno); sin cuenta usa las credenciales de git, sin pedir nada interactivo.
   - Al añadir un repositorio a un proyecto (solo ese proyecto, en segundo plano).
   - Cuando Claude Code termina un turno en una terminal de Avalon (hook `Stop`): solo el repositorio de esa terminal.
   - Cuando cambia la carpeta de gestión de Faro del repositorio (`faro/gestion/` o `gestion/`): solo ese repositorio.

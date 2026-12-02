@@ -483,8 +483,34 @@
   }
 
   .minion__terminals {
-    @apply min-h-0 shrink-0 overflow-hidden;
+    @apply flex min-h-0 shrink-0 flex-col overflow-hidden;
     background-color: var(--theme-color-terminal-bg);
+  }
+
+  .minion__terminal-views {
+    @apply min-h-0 flex-1;
+  }
+
+  .terminal-header {
+    @apply flex h-7 w-full shrink-0 items-center gap-3 overflow-hidden text-xs;
+    border-bottom: 1px solid var(--theme-color-table-border);
+    color: var(--theme-color-text-muted);
+  }
+
+  .terminal-header__item {
+    @apply flex min-w-0 items-center gap-1;
+  }
+
+  .terminal-header__item--branch {
+    @apply flex-1;
+  }
+
+  .terminal-header__icon {
+    @apply h-3.5 w-3.5 shrink-0;
+  }
+
+  .terminal-header__text {
+    @apply truncate;
   }
 
   .minion__terminals[hidden],
@@ -562,6 +588,19 @@
   .spec-change__title {
     @apply m-0 flex items-center gap-2;
     font-size: var(--theme-font-size-base);
+  }
+
+  .spec-change-actions {
+    @apply flex flex-col gap-1;
+  }
+
+  .spec-change-actions__buttons {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .spec-change-actions__hint {
+    @apply m-0 text-xs;
+    color: var(--theme-color-text-muted);
   }
 
   .spec-change__archived {

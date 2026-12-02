@@ -3,14 +3,16 @@ import { useTranslation } from "~/i18n";
 import { getMacroSpecs, isSpecsErrorCode } from "~/lib/api/specs";
 import type { MacroSpecs } from "~/lib/api/specs";
 import { SpecChange } from "./SpecChange";
+import type { SpecsTarget } from "./SpecChangeActions";
 
 type LoadState = { kind: "loading" } | { kind: "error"; error: string } | { kind: "ready"; specs: MacroSpecs };
 
 /**
  * Faro specs of a macro (read only), read from GitHub: the change folder of the macro
- * (proposal, design, spec deltas, tasks) and its ADR. Mount it with `key` per macro.
+ * (proposal, design, spec deltas, tasks) and its ADR, with the Faro actions of each active
+ * change (sent to the terminal of the macro). Mount it with `key` per macro.
  */
-export function SpecsView({ macroId }: { macroId: number }) {
+export function SpecsView({ projectId, macroId, repoId }: SpecsTarget) {
   const t = useTranslation("specsView");
   const [state, setState] = useState<LoadState>({ kind: "loading" });
 
@@ -48,7 +50,7 @@ export function SpecsView({ macroId }: { macroId: number }) {
       {changes.length === 0 ? (
         <p className="specs-view__message">{t("empty")}</p>
       ) : (
-        changes.map((change) => <SpecChange key={change.slug} change={change} />)
+        changes.map((change) => <SpecChange key={change.slug} change={change} target={{ projectId, macroId, repoId }} />)
       )}
     </div>
   );

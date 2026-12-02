@@ -14,6 +14,7 @@ use notify::{RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+use crate::macro_link::{self, GitActivity};
 use crate::terminal::Terminals;
 
 /// State of Claude Code in a terminal.
@@ -37,9 +38,14 @@ pub enum AgentState {
 pub struct AgentRecord {
     /// Id of the terminal session (`AVALON_TERMINAL_ID`), as text.
     pub terminal_id: String,
-    pub state: AgentState,
+    /// New state of Claude. Missing in the records of Bash commands (`git`).
+    #[serde(default)]
+    pub state: Option<AgentState>,
     /// Milliseconds since the epoch, when the hook ran. Used to drop late events.
     pub ts: u64,
+    /// A Bash command that may have created a branch or an issue (`macro_link.rs`).
+    #[serde(default)]
+    pub git: Option<GitActivity>,
 }
 
 /// Clears the folder of events left by a previous run and starts watching it.
@@ -78,8 +84,14 @@ fn deliver(app: &AppHandle, dir: &Path) {
     records.sort_by_key(|record| record.ts);
     let terminals = app.state::<Terminals>();
     for record in records {
-        if let Ok(id) = record.terminal_id.trim().parse::<u32>() {
-            terminals.agent_state(id, record.state, record.ts);
+        let Ok(id) = record.terminal_id.trim().parse::<u32>() else {
+            continue;
+        };
+        if let Some(state) = record.state {
+            terminals.agent_state(id, state, record.ts);
+        }
+        if let Some(activity) = &record.git {
+            macro_link::apply(app, id, activity);
         }
     }
 }
@@ -109,8 +121,20 @@ mod tests {
     fn parses_a_record_of_the_hook() {
         let record = parse("\u{FEFF}{\"terminal_id\":\"3\",\"state\":\"waiting\",\"ts\":1700000000000,\"session_id\":\"s\",\"transcript_path\":\"\"}").unwrap();
         assert_eq!(record.terminal_id, "3");
-        assert_eq!(record.state, AgentState::Waiting);
+        assert_eq!(record.state, Some(AgentState::Waiting));
         assert_eq!(record.ts, 1_700_000_000_000);
+        assert!(record.git.is_none());
+    }
+
+    #[test]
+    fn parses_a_record_of_a_bash_command() {
+        let record = parse(
+            "{\"terminal_id\":\"3\",\"ts\":5,\"git\":{\"command\":\"git switch -c feat/x\",\"output\":\"\",\"branch\":\"feat/x\"}}",
+        )
+        .unwrap();
+        assert_eq!(record.state, None);
+        let git = record.git.unwrap();
+        assert_eq!((git.command.as_str(), git.branch.as_str()), ("git switch -c feat/x", "feat/x"));
     }
 
     #[test]

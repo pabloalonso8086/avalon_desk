@@ -14,10 +14,13 @@ export type GithubSyncError = { project_id: number; message: string };
 /** Payload of both events. `errors` is only filled when it finishes. */
 export type GithubSyncEvent = { project_ids: number[]; errors: GithubSyncError[] };
 
-/** Synchronizes the GitHub repos of a project now. Nothing outside Tauri. */
-export async function syncGithub(projectId: number): Promise<void> {
+/**
+ * Synchronizes the GitHub repos of a project now. With `updateLocal` (*Refresh*) it also
+ * updates their local clones from the remotes (fetch + fast-forward). Nothing outside Tauri.
+ */
+export async function syncGithub(projectId: number, updateLocal = false): Promise<void> {
   if (!isTauri()) return;
-  await invoke("github_sync", { projectId });
+  await invoke("github_sync", { projectId, updateLocal });
 }
 
 /** Result of the last synchronization of a project. `error` null: it went well. */

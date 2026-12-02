@@ -1,6 +1,15 @@
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { onMacroLinked, onMacrosMerged } from "~/lib/api/items";
 import type { AgentState } from "~/lib/api/terminal";
+import { linkTerminal, writeTerminal } from "~/lib/api/terminal";
+import { notifyItemsChanged } from "~/lib/events";
+
+/**
+ * Wait between the text sent to a terminal and its Enter, so Claude Code does not take
+ * the Enter as part of a paste.
+ */
+const SUBMIT_DELAY_MS = 150;
 
 /**
  * One running terminal. There is at most one per repository (`repoId`), opened from a
@@ -44,6 +53,18 @@ type TerminalsContextValue = {
    * is working again: answering a permission does not fire any hook.
    */
   userInput: (repoId: number) => void;
+  /**
+   * The shell of the terminal of a repository is open, with this backend session id. It
+   * is linked to the macro that opened it.
+   */
+  opened: (repoId: number, sessionId: number, macroId: number) => void;
+  /**
+   * Types a line in the terminal of a repository and presses Enter (e.g. a Faro command
+   * for Claude Code). Claude is then taken as working. False if its shell is not open.
+   * With `macroId`, the terminal is linked to that macro first: the branch and issue that
+   * Claude creates are linked to it (spec/data-model.md, "Vincular rama e issue").
+   */
+  send: (repoId: number, line: string, macroId?: number) => Promise<boolean>;
 };
 
 const TerminalsContext = createContext<TerminalsContextValue | null>(null);
@@ -58,6 +79,8 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<Record<number, number | undefined>>({});
   const [error, setError] = useState(false);
   const [agents, setAgents] = useState<TerminalsContextValue["agents"]>({});
+  // Backend session of each open shell, by repository (only used to write to it).
+  const sessions = useRef(new Map<number, number>());
 
   const show = useCallback((projectId: number, repoId: number) => {
     setShown((current) => (current[projectId] === repoId ? current : { ...current, [projectId]: repoId }));
@@ -74,6 +97,7 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
   );
 
   const remove = useCallback((repoId: number, failed = false) => {
+    sessions.current.delete(repoId);
     setTerminals((list) => list.filter((open) => open.repoId !== repoId));
     setShown((current) => {
       const next = { ...current };
@@ -97,9 +121,49 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
     setAgents((current) => (current[repoId] === "waiting" ? { ...current, [repoId]: "working" } : current));
   }, []);
 
+  const opened = useCallback((repoId: number, sessionId: number, macroId: number) => {
+    sessions.current.set(repoId, sessionId);
+    linkTerminal(sessionId, macroId).catch((reason: unknown) => console.error("Could not link the terminal", reason));
+  }, []);
+
+  const send = useCallback(async (repoId: number, line: string, macroId?: number) => {
+    const sessionId = sessions.current.get(repoId);
+    if (sessionId === undefined) return false;
+    if (macroId !== undefined) {
+      await linkTerminal(sessionId, macroId).catch((reason: unknown) =>
+        console.error("Could not link the terminal", reason),
+      );
+    }
+    await writeTerminal(sessionId, line);
+    await new Promise((resolve) => window.setTimeout(resolve, SUBMIT_DELAY_MS));
+    await writeTerminal(sessionId, "\r");
+    setAgents((current) => (repoId in current ? { ...current, [repoId]: "working" } : current));
+    return true;
+  }, []);
+
+  // A macro merged into another one (`macros-merged`): its terminals now belong to the
+  // other macro, and the views reload their items. Same reload when a terminal linked a
+  // branch or an issue to its macro.
+  useEffect(() => {
+    const unlisteners = [
+      onMacrosMerged(({ from, into }) => {
+        setTerminals((list) =>
+          list.some((open) => open.macroId === from)
+            ? list.map((open) => (open.macroId === from ? { ...open, macroId: into } : open))
+            : list,
+        );
+        notifyItemsChanged();
+      }),
+      onMacroLinked(notifyItemsChanged),
+    ];
+    return () => {
+      for (const unlisten of unlisteners) void unlisten.then((stop) => stop());
+    };
+  }, []);
+
   const value = useMemo(
-    () => ({ terminals, shown, error, agents, open, show, remove, setAgent, userInput }),
-    [terminals, shown, error, agents, open, show, remove, setAgent, userInput],
+    () => ({ terminals, shown, error, agents, open, show, remove, setAgent, userInput, opened, send }),
+    [terminals, shown, error, agents, open, show, remove, setAgent, userInput, opened, send],
   );
   return <TerminalsContext.Provider value={value}>{children}</TerminalsContext.Provider>;
 }

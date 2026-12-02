@@ -84,7 +84,7 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
         - Si la última sincronización falló, El tooltip traduce los códigos de error: repo sin cuenta (`github_no_account`, indica dónde asignarla), cuenta sin sesión en `gh` (`github_account_not_logged_in`) y organización con SAML SSO (`github_saml_required`, explica cómo autorizar GitHub CLI).
    - **Menú contextual propio:** en el sidebar nunca sale el menú nativo del botón derecho. Cada entrada que lo necesite abre el suyo (`ContextMenu`), con el botón derecho o la tecla de menú contextual; se cierra con Escape, con un clic fuera, al hacer scroll o al cambiar el tamaño de la ventana.
      - Cada opción puede llevar un icono (Lucide) a la izquierda del texto.
-     - Proyecto: **Refresh** (*Actualizar desde GitHub*, icono `refresh-cw`) sincroniza el proyecto desde sus repos a local. Deshabilitado si no tiene repos o mientras sincroniza.
+     - Proyecto: **Refresh** (*Actualizar desde remoto*, icono `refresh-cw`) sincroniza el proyecto desde GitHub y actualiza el clon local de cada repo (fetch y avance rápido de la rama activa; ver data-model.md). Deshabilitado si no tiene repos o mientras sincroniza.
    - Al terminar una sincronización con GitHub, la vista del proyecto recarga sus ítems.
    - El backend guarda el resultado de la última sincronización de cada proyecto; al arrancar, el frontend se lo pide, porque la sincronización de arranque puede acabar antes de que la vista escuche sus eventos.
    - Al añadir o quitar repositorios de un proyecto, el listado se recarga.
@@ -197,6 +197,8 @@ Listado de las épicas, macros y tareas del proyecto.
 - Al pulsar un ítem, queda seleccionado (también con Enter o Espacio). La selección es el **ítem en curso**: decide qué muestra el explorador de archivos, qué aparece en el centro de la barra de título y dónde se agregan los ítems nuevos. Sin selección, el ítem en curso es el proyecto. Plegar o expandir no selecciona.
 - Pulsar el proyecto en el menú lateral o en la barra de título lo deja como ítem en curso (quita la selección del ToDo).
 - Doble clic en un ítem (o F2 con el foco en él) abre su popup de edición.
+- Botón derecho en un ítem (o la tecla de menú contextual) lo selecciona y abre su **menú contextual** (`TodoItemContextMenu`). Por ahora tiene una sola opción:
+  - **Crear cambio desde specs** (icono `lighthouse` de lucide): escribe en la terminal del repositorio de la macro `/faro:cambio <slug>` con su fichero de notas como specs (ver *Specs desde las notas* en `spec/data-model.md`) y muestra esa terminal. Solo habilitada en macros cuyo repositorio tenga una terminal abierta (la haya abierto cualquier macro) con Claude Code esperando órdenes (*idle* o *done*).
 
 **Arrastrar elementos:** un elemento se arrastra con el ratón y se suelta sobre su nuevo superior del mismo proyecto:
 - Una macro sobre una épica (se mueve con sus tareas).
@@ -239,7 +241,7 @@ Popup modal para crear o editar épicas, macros y tareas (los proyectos se edita
 - El estado, con un desplegable de la tabla `statuses`. Al crear, "Triage".
 - La fecha límite.
 - **Solo macros:** el repositorio, elegido solo entre los del proyecto (`repos.project_id`, en *Ajustes > Projects*). El backend rechaza un repositorio de otro proyecto. Al crear, si el proyecto tiene uno solo, se propone ese. Las épicas no tienen repositorio: agrupan macros de varios repositorios.
-- **Solo macros:** la rama, elegida en un desplegable con las ramas locales y remotas del repositorio (se listan con git en su carpeta local; las solo remotas se marcan). Si está activo *Ajustes > General > Ocultar ramas principales*, no aparecen `main`, `develop` ni `master`. Sin repositorio o sin carpeta local, el desplegable está deshabilitado. Cambiar de repositorio vacía la rama. El issue es texto libre.
+- **Solo macros:** la rama, elegida en un desplegable con las ramas locales y remotas del repositorio (se listan con git en su carpeta local; las solo remotas se marcan). Si está activo *Ajustes > General > Ocultar ramas principales*, no aparecen `main`, `develop` ni `master`. Sin repositorio o sin carpeta local, el desplegable está deshabilitado. Cambiar de repositorio vacía la rama. El issue es texto libre. Si al guardar la rama elegida ya pertenece a otra macro del mismo repositorio (p. ej. creada por la sincronización), la macro editada se fusiona en esa otra (tareas y notas incluidas), se borra y queda seleccionada la otra (ver *Vincular rama e issue a una macro* en data-model.md).
 - Las tareas no tienen repositorio, rama ni issue propios: usan los de su macro.
 - **Épica de una macro** (al editar una macro): se muestra su épica, de solo lectura. Si no tiene, aparece "Sin épica" y el botón "Crear épica", que abre un segundo popup encima para crear la épica:
   - La épica nueva parte del estado de la macro.
@@ -258,14 +260,14 @@ Dos paneles apilados en vertical, separados por una barra que se arrastra para c
 - La primera pestaña, **"Notes"**, existe siempre.
 - Al entrar por primera vez, busca en la carpeta de notas configurada (por defecto, `notes/` junto al ejecutable) el fichero `<item_type>_<id>.md`. Si no existe, lo crea.
 - Al pulsar un proyecto, se abre el fichero `project_<id>`.
-- **Implementado de momento solo para macros:** al seleccionar una macro aparecen las pestañas, con "Notes" (`macro_<id>.md`). Con otro ítem o sin selección, el minion está vacío.
+- **Implementado de momento para épicas, macros y tareas:** al seleccionar una aparecen las pestañas, con "Notes" (`epic_<id>.md`, `macro_<id>.md` o `task_<id>.md`). "Specs" solo aparece en macros; las notas de épicas y tareas nunca se pasan a Faro como specs. Sin selección (proyecto), el minion está vacío.
 - "Notes" es un editor de texto plano (Markdown sin vista previa). Se guarda solo al dejar de escribir, al perder el foco y al cambiar de ítem.
 - La segunda pestaña, **"Specs"**, muestra (solo lectura) las specs de Faro de la macro, leídas de GitHub (ver *Integración con Faro* en `data-model.md`):
   - Arriba, la rama de la que se han leído (`Read from <rama>`).
-  - Un bloque por cambio de Faro: su slug y, si está archivado, la etiqueta *Archived*. Dentro, sus ficheros `.md` en este orden: `proposal.md`, `design.md`, las specs delta (`specs/<capacidad>/spec.md`, alfabético), `tasks.md`, el resto y, al final, el ADR del `proposal.md` (`decisions/<fichero>`).
+  - Un bloque por cambio de Faro: su slug y, si está archivado, la etiqueta *Archived*. Si no está archivado, debajo del título van sus acciones de Faro (ver *Acciones de Faro en la terminal* en `data-model.md`): **Review spec** (*Revisar spec*), **Approve** (*Aprobar*, solo con la proposal en `borrador`) y **Apply** (*Aplicar*, solo `aprobada`). Se deshabilitan si la macro no tiene repositorio, si su repositorio no tiene terminal o la tiene otra macro, si no hay Claude Code en ella o si está ocupado; una línea atenuada dice por qué. Dentro, sus ficheros `.md` en este orden: `proposal.md`, `design.md`, las specs delta (`specs/<capacidad>/spec.md`, alfabético), `tasks.md`, el resto y, al final, el ADR del `proposal.md` (`decisions/<fichero>`).
   - Cada fichero muestra su ruta, su frontmatter como texto plano atenuado y el cuerpo renderizado como Markdown (GFM: tablas, listas de tareas). El HTML que traiga el fichero no se renderiza.
   - Se lee al abrir la pestaña o cambiar de macro, sin caché. Mientras, *Loading specs from GitHub…*. Errores traducidos: macro sin repositorio de GitHub, repositorio sin Faro, sin cuenta de GitHub, `gh` no instalado; cualquier otro error se muestra tal cual. Sin cambios de Faro para la macro: *This macro has no Faro specs yet*.
-  - Al cambiar de macro se mantiene la pestaña elegida.
+  - Al cambiar de macro se mantiene la pestaña elegida. Al pasar a una épica o tarea se muestra "Notes", y al volver a una macro se recupera "Specs" si era la elegida.
   - Los bloques de código, el código en línea y el frontmatter usan `--theme-color-code-bg`. Los márgenes del Markdown son de texto (párrafos, listas, títulos); los contenedores no tienen margin ni padding.
 - Las terminales no se abren desde el minion, sino desde la lista *Terminales* del sidebar.
 
@@ -281,3 +283,4 @@ Dos paneles apilados en vertical, separados por una barra que se arrastra para c
 - **Una terminal por repositorio, de una macro:** cada terminal está asociada a un repositorio y a la macro que la abrió, que bloquea el repositorio hasta que se cierra (ver *Bloqueo de repositorio* en `spec/data-model.md`). Con varios repositorios se puede abrir una terminal en cada uno. Al seleccionar una macro, se muestra la terminal de su repositorio si existe; si no, el panel sigue mostrando la última. Las demás siguen vivas, ocultas.
 - Si el shell termina (p. ej. `exit`), la terminal se cierra, desaparece de la lista del sidebar y el botón `add` vuelve a abrir una nueva.
 - El alto se ajusta con el separador y no se guarda (280 px, entre 100 y 900).
+- **Barra superior** (`TerminalHeader`), a todo el ancho del panel, de la terminal mostrada: el icono `terminal` (codicons), el icono `github-alt` y el nombre del repositorio (el mismo que en el sidebar), y el icono `git-branch` con la rama activa en su carpeta ("HEAD separado" si está separado; nada fuera de un repositorio git). La rama se relee cada pocos segundos y al volver el foco, como en el sidebar. Texto pequeño y atenuado; los nombres que no caben se cortan con "…". Sin margin ni padding.

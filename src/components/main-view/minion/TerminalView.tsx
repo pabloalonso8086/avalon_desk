@@ -32,9 +32,12 @@ export function TerminalView({
   onError,
   onAgent,
   onInput,
+  onOpen,
 }: {
   cwd: string;
   visible: boolean;
+  /** The shell is open, with this backend session id (to write to it from elsewhere). */
+  onOpen: (sessionId: number) => void;
   /** The shell has ended (e.g. `exit`). */
   onExit: () => void;
   /** The session could not be opened. */
@@ -46,11 +49,11 @@ export function TerminalView({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
-  const callbacks = useRef({ onExit, onError, onAgent, onInput });
+  const callbacks = useRef({ onExit, onError, onAgent, onInput, onOpen });
 
   useEffect(() => {
-    callbacks.current = { onExit, onError, onAgent, onInput };
-  }, [onExit, onError, onAgent, onInput]);
+    callbacks.current = { onExit, onError, onAgent, onInput, onOpen };
+  }, [onExit, onError, onAgent, onInput, onOpen]);
 
   useEffect(() => {
     const container = ref.current;
@@ -103,6 +106,7 @@ export function TerminalView({
           return;
         }
         id = newId;
+        callbacks.current.onOpen(newId);
         fitNow();
         terminal.focus();
       })

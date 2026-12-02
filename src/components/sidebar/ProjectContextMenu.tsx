@@ -8,7 +8,8 @@ import { RefreshIcon } from "./RefreshIcon";
 
 /**
  * Context menu of a sidebar project. For now only *Refresh*: synchronizes the project
- * from its GitHub repos to Avalon (disabled without repos or while synchronizing).
+ * from its GitHub repos to Avalon and updates their local clones from the remotes
+ * (disabled without repos or while synchronizing).
  */
 export function ProjectContextMenu({
   project,
@@ -28,7 +29,7 @@ export function ProjectContextMenu({
         label={t("refresh")}
         icon={<RefreshIcon />}
         disabled={!project.has_repos || syncing.has(project.id)}
-        onSelect={() => sync(project.id)}
+        onSelect={() => sync(project.id, true)}
         onClose={onClose}
       />
     </ContextMenu>

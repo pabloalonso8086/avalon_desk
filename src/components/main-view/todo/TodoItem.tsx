@@ -1,7 +1,9 @@
-import { useState } from "react";
-import type { DragEvent, KeyboardEvent } from "react";
+import { useCallback, useState } from "react";
+import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
+import type { ContextMenuPoint } from "~/components/context-menu/ContextMenu";
 import type { TodoNode } from "~/lib/api/items";
 import { isDraggable, useTodoDrag } from "./TodoDragProvider";
+import { TodoItemContextMenu } from "./TodoItemContextMenu";
 import { TodoItemGithub } from "./TodoItemGithub";
 import { TodoItemRepo } from "./TodoItemRepo";
 import { TodoItemStatus } from "./TodoItemStatus";
@@ -19,6 +21,8 @@ import { TodoList } from "./TodoList";
  * Clicking the row (or Enter/Space on it) selects the item. Double-clicking it (or F2)
  * opens its popup. A macro can be dragged onto an epic, and a task onto a macro, to move
  * it there. Tasks do not receive dragged items.
+ * The right button (or the context menu key) selects the item and opens its context menu
+ * (`TodoItemContextMenu`).
  */
 export function TodoItem({
   item,
@@ -38,6 +42,8 @@ export function TodoItem({
   const draggable = isDraggable(item.type);
   const receives = item.type !== "task";
   const dropTarget = drag.overKey === item.key;
+  const [menuAt, setMenuAt] = useState<ContextMenuPoint | null>(null);
+  const closeMenu = useCallback(() => setMenuAt(null), []);
 
   const rowClass = [
     "todo-item__row",
@@ -84,6 +90,18 @@ export function TodoItem({
     onSelect(item);
   }
 
+  function openMenu(event: MouseEvent<HTMLDivElement>) {
+    event.preventDefault();
+    onSelect(item);
+    // From the keyboard there is no pointer: below the row.
+    if (event.clientX === 0 && event.clientY === 0) {
+      const box = event.currentTarget.getBoundingClientRect();
+      setMenuAt({ x: box.left, y: box.bottom });
+    } else {
+      setMenuAt({ x: event.clientX, y: event.clientY });
+    }
+  }
+
   return (
     <li className={`todo-item todo-item--${item.type}`}>
       <div
@@ -94,6 +112,7 @@ export function TodoItem({
         onClick={() => onSelect(item)}
         onDoubleClick={() => onEdit(item)}
         onKeyDown={key}
+        onContextMenu={openMenu}
         onDragStart={draggable ? dragStart : undefined}
         onDragEnd={draggable ? drag.end : undefined}
         onDragOver={receives ? dragOver : undefined}
@@ -117,6 +136,7 @@ export function TodoItem({
         </div>
         {item.github && <TodoItemGithub github={item.github} />}
       </div>
+      {menuAt && <TodoItemContextMenu item={item} at={menuAt} onClose={closeMenu} />}
       {hasChildren && expanded && <TodoList items={item.children} selectedKey={selectedKey} onSelect={onSelect} onEdit={onEdit} />}
     </li>
   );

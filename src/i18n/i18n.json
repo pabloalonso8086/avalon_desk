@@ -101,11 +101,23 @@
     "languages": {
       "en": {
         "label": "Project options",
-        "refresh": "Refresh from GitHub"
+        "refresh": "Refresh from remote"
       },
       "es": {
         "label": "Opciones del proyecto",
-        "refresh": "Actualizar desde GitHub"
+        "refresh": "Actualizar desde remoto"
+      }
+    }
+  },
+  "todoItemContextMenu": {
+    "languages": {
+      "en": {
+        "label": "Item options",
+        "createChange": "Create change from specs"
+      },
+      "es": {
+        "label": "Opciones del elemento",
+        "createChange": "Crear cambio desde specs"
       }
     }
   },
@@ -932,6 +944,70 @@
       "es": {
         "archived": "Archivado",
         "empty": "Este cambio no tiene ficheros markdown"
+      }
+    }
+  },
+  "terminalHeaderIcon": {
+    "languages": {
+      "en": {
+        "label": "Terminal"
+      },
+      "es": {
+        "label": "Terminal"
+      }
+    }
+  },
+  "terminalHeaderRepo": {
+    "languages": {
+      "en": {
+        "label": "Repository"
+      },
+      "es": {
+        "label": "Repositorio"
+      }
+    }
+  },
+  "terminalHeaderBranch": {
+    "languages": {
+      "en": {
+        "label": "Branch",
+        "detached": "Detached HEAD"
+      },
+      "es": {
+        "label": "Rama",
+        "detached": "HEAD separado"
+      }
+    }
+  },
+  "specChangeActions": {
+    "languages": {
+      "en": {
+        "review": "Review spec",
+        "approve": "Approve",
+        "apply": "Apply"
+      },
+      "es": {
+        "review": "Revisar spec",
+        "approve": "Aprobar",
+        "apply": "Aplicar"
+      }
+    }
+  },
+  "specChangeActionsHint": {
+    "languages": {
+      "en": {
+        "noRepo": "The macro has no repository.",
+        "noTerminal": "Open a terminal for this macro and start Claude Code in it to use these actions.",
+        "otherMacro": "The terminal of this repository belongs to another macro.",
+        "noClaude": "Start Claude Code in the terminal of this macro to use these actions.",
+        "busy": "Claude Code is busy: wait until it finishes."
+      },
+      "es": {
+        "noRepo": "La macro no tiene repositorio.",
+        "noTerminal": "Abre una terminal para esta macro e inicia Claude Code en ella para usar estas acciones.",
+        "otherMacro": "La terminal de este repositorio pertenece a otra macro.",
+        "noClaude": "Inicia Claude Code en la terminal de esta macro para usar estas acciones.",
+        "busy": "Claude Code está ocupado: espera a que termine."
       }
     }
   },

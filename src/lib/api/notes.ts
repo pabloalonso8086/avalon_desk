@@ -12,3 +12,8 @@ export async function saveNote(item: ItemRef, content: string): Promise<void> {
   if (!isTauri()) return;
   await invoke("save_note", { kind: item.kind, id: item.id, content });
 }
+
+/** Absolute path of the notes file of an item. Creates the empty file if missing. */
+export async function notePath(item: ItemRef): Promise<string> {
+  return invoke<string>("note_path", { kind: item.kind, id: item.id });
+}

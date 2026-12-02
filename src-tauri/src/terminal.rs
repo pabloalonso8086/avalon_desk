@@ -49,6 +49,9 @@ struct Session {
     events: Channel<TerminalEvent>,
     /// Time of the last Claude state delivered (ms), to drop late ones.
     agent_ts: u64,
+    /// Macro whose work runs in the terminal (the last one that sent it a command): the
+    /// branches and issues Claude creates there are linked to it (`macro_link.rs`).
+    macro_id: Option<i64>,
 }
 
 /// Open sessions, by id.
@@ -125,7 +128,7 @@ impl Terminals {
 
         self.lock().insert(
             id,
-            Session { master: pair.master, writer, killer, events: session_events, agent_ts: 0 },
+            Session { master: pair.master, writer, killer, events: session_events, agent_ts: 0, macro_id: None },
         );
         Ok(id)
     }
@@ -160,6 +163,28 @@ impl Terminals {
     }
 
     /// Ends the shell (if still running) and forgets the session. Unknown ids are ignored.
+    /// Links the session to a macro (see `Session::macro_id`).
+    pub fn link(&self, id: u32, macro_id: i64) -> Result<(), String> {
+        let mut sessions = self.lock();
+        let session = sessions.get_mut(&id).ok_or(ERROR_NOT_FOUND)?;
+        session.macro_id = Some(macro_id);
+        Ok(())
+    }
+
+    /// Macro linked to the session, if any.
+    pub fn linked_macro(&self, id: u32) -> Option<i64> {
+        self.lock().get(&id).and_then(|session| session.macro_id)
+    }
+
+    /// After merging macro `from` into `into`, the sessions of `from` belong to `into`.
+    pub fn relink(&self, from: i64, into: i64) {
+        for session in self.lock().values_mut() {
+            if session.macro_id == Some(from) {
+                session.macro_id = Some(into);
+            }
+        }
+    }
+
     pub fn close(&self, id: u32) {
         if let Some(mut session) = self.lock().remove(&id) {
             let _ = session.killer.kill();

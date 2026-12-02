@@ -8,6 +8,7 @@ mod faro_specs;
 mod git;
 mod github;
 mod github_sync;
+mod macro_link;
 mod notes;
 mod paths;
 mod settings;
@@ -89,9 +90,11 @@ pub fn run() {
             commands::detect_repo_github_account,
             commands::open_note,
             commands::save_note,
+            commands::note_path,
             commands::terminal_open,
             commands::terminal_write,
             commands::terminal_resize,
+            commands::terminal_link,
             commands::terminal_close
         ])
         .run(tauri::generate_context!())

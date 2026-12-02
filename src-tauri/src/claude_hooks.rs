@@ -21,14 +21,17 @@ pub const SCRIPT_NAME: &str = "avalon-agent-state.ps1";
 /// Copy of `settings.json` saved before Avalon changes it for the first time.
 const BACKUP_NAME: &str = "settings.json.avalon-backup";
 
-/// Hook events used, and whether each one runs in the background (`async`). `SessionEnd`
-/// runs in the foreground: Claude Code is exiting and could end a background hook.
-const EVENTS: &[(&str, bool)] = &[
-    ("SessionStart", true),
-    ("UserPromptSubmit", true),
-    ("Notification", true),
-    ("Stop", true),
-    ("SessionEnd", false),
+/// Hook events used, whether each one runs in the background (`async`) and its matcher.
+/// `SessionEnd` runs in the foreground: Claude Code is exiting and could end a background
+/// hook. `PostToolUse` only for `Bash`: it tells the branches and issues Claude creates
+/// (`macro_link.rs`).
+const EVENTS: &[(&str, bool, Option<&str>)] = &[
+    ("SessionStart", true, None),
+    ("UserPromptSubmit", true, None),
+    ("Notification", true, None),
+    ("Stop", true, None),
+    ("SessionEnd", false, None),
+    ("PostToolUse", true, Some("Bash")),
 ];
 
 const SCRIPT: &str = r#"# Installed by Avalon. Managed by Avalon: it is rewritten every time Avalon starts.
@@ -50,6 +53,46 @@ if ($null -eq $payload) { exit 0 }
 # Events of subagents do not change the state of the session.
 if (-not [string]::IsNullOrWhiteSpace($payload.agent_id)) { exit 0 }
 
+function Write-Record($record) {
+    try {
+        $ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+        $record["ts"] = $ts
+        $json = $record | ConvertTo-Json -Compress -Depth 4
+        $name = "$($env:AVALON_TERMINAL_ID)-$ts-$([guid]::NewGuid().ToString('N'))"
+        $tmp = Join-Path $env:AVALON_AGENT_DIR "$name.tmp"
+        # Written aside and renamed: Avalon only reads complete files.
+        [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
+        Move-Item -LiteralPath $tmp -Destination (Join-Path $env:AVALON_AGENT_DIR "$name.json") -Force
+    } catch {
+    }
+}
+
+# A Bash command that may create a branch or an issue: Avalon links them to the macro of
+# the terminal. The command, its output and the branch checked out afterwards.
+if ([string]$payload.hook_event_name -eq "PostToolUse") {
+    if ([string]$payload.tool_name -ne "Bash") { exit 0 }
+    $command = [string]$payload.tool_input.command
+    if ($command -notmatch '(harness\.js.*\b(rama|branch|asignar-tarea|asignar)\b)|(\bgit\s+(switch|checkout)\b)|(\bgh\s+issue\s+create\b)') { exit 0 }
+    $branch = ""
+    $cwd = [string]$payload.cwd
+    if (-not [string]::IsNullOrWhiteSpace($cwd)) {
+        try { $branch = [string](& git -C $cwd rev-parse --abbrev-ref HEAD 2>$null) } catch { }
+    }
+    $response = $payload.tool_response
+    $output = ""
+    if ($response -is [string]) { $output = $response }
+    elseif ($null -ne $response) {
+        $output = (@([string]$response.stdout, [string]$response.stderr) -join "`n")
+        if ([string]::IsNullOrWhiteSpace($output)) { $output = $response | ConvertTo-Json -Compress -Depth 4 }
+    }
+    if ($output.Length -gt 20000) { $output = $output.Substring(0, 20000) }
+    Write-Record ([ordered]@{
+        terminal_id = [string]$env:AVALON_TERMINAL_ID
+        git = [ordered]@{ command = $command; output = $output; branch = $branch.Trim() }
+    })
+    exit 0
+}
+
 $state = $null
 switch ([string]$payload.hook_event_name) {
     "SessionStart" { $state = "idle" }
@@ -64,23 +107,12 @@ switch ([string]$payload.hook_event_name) {
 }
 if ($null -eq $state) { exit 0 }
 
-try {
-    $ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-    $record = [ordered]@{
-        terminal_id = [string]$env:AVALON_TERMINAL_ID
-        state = $state
-        ts = $ts
-        session_id = [string]$payload.session_id
-        transcript_path = [string]$payload.transcript_path
-    }
-    $json = $record | ConvertTo-Json -Compress
-    $name = "$($env:AVALON_TERMINAL_ID)-$ts-$([guid]::NewGuid().ToString('N'))"
-    $tmp = Join-Path $env:AVALON_AGENT_DIR "$name.tmp"
-    # Written aside and renamed: Avalon only reads complete files.
-    [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
-    Move-Item -LiteralPath $tmp -Destination (Join-Path $env:AVALON_AGENT_DIR "$name.json") -Force
-} catch {
-}
+Write-Record ([ordered]@{
+    terminal_id = [string]$env:AVALON_TERMINAL_ID
+    state = $state
+    session_id = [string]$payload.session_id
+    transcript_path = [string]$payload.transcript_path
+})
 exit 0
 "#;
 
@@ -159,7 +191,7 @@ fn add_hooks(settings: &mut Value, command: &str) -> bool {
         return false;
     };
     let mut changed = false;
-    for (event, background) in EVENTS {
+    for (event, background, matcher) in EVENTS {
         let groups = hooks.entry(*event).or_insert_with(|| Value::Array(Vec::new()));
         let Some(groups) = groups.as_array_mut() else {
             continue;
@@ -171,7 +203,11 @@ fn add_hooks(settings: &mut Value, command: &str) -> bool {
         if *background {
             hook["async"] = Value::Bool(true);
         }
-        groups.push(json!({ "hooks": [hook] }));
+        let mut group = json!({ "hooks": [hook] });
+        if let Some(matcher) = matcher {
+            group["matcher"] = Value::from(*matcher);
+        }
+        groups.push(group);
         changed = true;
     }
     changed
@@ -205,10 +241,12 @@ mod tests {
         let start = settings["hooks"]["SessionStart"].as_array().unwrap();
         assert_eq!(start.len(), 2);
         assert_eq!(start[0]["hooks"][0]["command"], "other");
-        for (event, background) in EVENTS {
-            let hook = &settings["hooks"][*event].as_array().unwrap().last().unwrap()["hooks"][0];
+        for (event, background, matcher) in EVENTS {
+            let group = settings["hooks"][*event].as_array().unwrap().last().unwrap();
+            let hook = &group["hooks"][0];
             assert_eq!(hook["command"], COMMAND);
             assert_eq!(hook["async"].as_bool().unwrap_or(false), *background);
+            assert_eq!(group["matcher"].as_str(), *matcher);
         }
 
         // Second run: nothing to add.

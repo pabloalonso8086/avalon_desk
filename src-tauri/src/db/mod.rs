@@ -2,6 +2,7 @@
 
 pub mod item_edit;
 pub mod item_move;
+pub mod macro_merge;
 pub mod item_ref;
 pub mod github_accounts;
 pub mod github_sync;

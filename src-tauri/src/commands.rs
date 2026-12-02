@@ -12,6 +12,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::db::github_accounts::{self, GithubAccount, OwnerRule};
 use crate::db::item_edit::{self, ItemDetail, ItemInput};
 use crate::db::item_move;
+use crate::db::macro_merge;
 use crate::db::item_ref::{ItemKind, ItemRef};
 use crate::db::items::{self, ProjectTree};
 use crate::db::projects::{self, ProjectCatalogEntry, ProjectDetail, ProjectInput, ProjectMenuEntry};
@@ -21,6 +22,7 @@ use crate::explorer::{self, DirEntry};
 use crate::explorer_watch::{ExplorerChange, ExplorerWatchers};
 use crate::git::{self, Branch};
 use crate::github::{self, AccountCheck, GhLogin};
+use crate::macro_link;
 use crate::notes::Notes;
 use crate::settings::{AppSettings, MainViewLayout, PanelSize, Settings};
 use crate::terminal::{TerminalEvent, Terminals};
@@ -206,11 +208,25 @@ pub fn create_item(
     item_edit::create(&conn, kind, parent, &input).map_err(to_message)
 }
 
-/// Updates an epic, macro or task, propagating a new status down and up.
+/// Updates an epic, macro or task, propagating a new status down and up. A macro given
+/// the branch of another macro of its repo is merged into it (notes included): the other
+/// macro is returned.
 #[tauri::command]
-pub fn update_item(db: State<'_, Database>, kind: ItemKind, id: i64, input: ItemInput) -> Result<ItemDetail, String> {
-    let conn = db.0.lock().map_err(to_message)?;
-    item_edit::update(&conn, ItemRef::new(kind, id), &input).map_err(to_message)
+pub fn update_item(
+    app: AppHandle,
+    db: State<'_, Database>,
+    kind: ItemKind,
+    id: i64,
+    input: ItemInput,
+) -> Result<ItemDetail, String> {
+    let (detail, merged) = {
+        let conn = db.0.lock().map_err(to_message)?;
+        macro_merge::update_or_merge(&conn, ItemRef::new(kind, id), &input).map_err(to_message)?
+    };
+    if let Some(from) = merged {
+        macro_link::after_merge(&app, from, detail.id);
+    }
+    Ok(detail)
 }
 
 /// Moves a macro (with its tasks) into an epic of the same project. Returns the macro.
@@ -246,11 +262,12 @@ pub async fn current_branch(path: String) -> Result<Option<String>, String> {
     git::current_branch(Path::new(path.trim())).map_err(to_message)
 }
 
-/// Synchronizes the GitHub repos of a project now (GitHub icon of the sidebar). Waits if
-/// another synchronization is running. Progress also arrives as `github-sync-*` events.
+/// Synchronizes the GitHub repos of a project now (sidebar: GitHub icon, or *Refresh* with
+/// `update_local` to also update the local clones from their remotes). Waits if another
+/// synchronization is running. Progress also arrives as `github-sync-*` events.
 #[tauri::command]
-pub async fn github_sync(app: AppHandle, project_id: i64) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || crate::github_sync::sync(&app, Some(project_id)))
+pub async fn github_sync(app: AppHandle, project_id: i64, update_local: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::github_sync::sync(&app, Some(project_id), update_local))
         .await
         .map_err(to_message)?
 }
@@ -389,6 +406,13 @@ pub fn open_note(notes: State<'_, Notes>, kind: ItemKind, id: i64) -> Result<Str
     notes.open(ItemRef::new(kind, id)).map_err(to_message)
 }
 
+/// Absolute path of the notes file of an item (created empty if missing).
+#[tauri::command]
+pub fn note_path(notes: State<'_, Notes>, kind: ItemKind, id: i64) -> Result<String, String> {
+    let path = notes.existing_path(ItemRef::new(kind, id)).map_err(to_message)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 /// Replaces the notes of an item.
 #[tauri::command]
 pub fn save_note(notes: State<'_, Notes>, kind: ItemKind, id: i64, content: String) -> Result<(), String> {
@@ -415,6 +439,13 @@ pub fn terminal_write(terminals: State<'_, Terminals>, id: u32, data: String) ->
 #[tauri::command]
 pub fn terminal_resize(terminals: State<'_, Terminals>, id: u32, cols: u16, rows: u16) -> Result<(), String> {
     terminals.resize(id, cols, rows)
+}
+
+/// Links a terminal to the macro that sends it a command: the branches and issues Claude
+/// creates there are linked to that macro (`macro_link.rs`).
+#[tauri::command]
+pub fn terminal_link(terminals: State<'_, Terminals>, id: u32, macro_id: i64) -> Result<(), String> {
+    terminals.link(id, macro_id)
 }
 
 #[tauri::command]

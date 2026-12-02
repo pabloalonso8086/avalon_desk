@@ -1,5 +1,6 @@
 //! Create and edit epics, macros and tasks (item popup of the ToDo view).
-//! Projects are edited in Settings (`projects.rs`). Items are never deleted.
+//! Projects are edited in Settings (`projects.rs`). Items are never deleted, except a macro merged into
+//! another one (`macro_merge.rs`).
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -53,7 +54,7 @@ pub struct ItemDetail {
 }
 
 /// Data sent by the item popup. Fields that the kind does not have are ignored.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct ItemInput {
     pub name: String,
     /// Empty: generated from the name. Otherwise it is slugified and made unique.

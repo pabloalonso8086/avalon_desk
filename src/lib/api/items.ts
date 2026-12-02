@@ -1,4 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { UnlistenFn } from "@tauri-apps/api/event";
 
 /** Task of a macro. It inherits branch and issue from its macro. */
 export type TaskNode = {
@@ -61,6 +63,8 @@ export type TodoNode = {
   type: ItemType;
   id: number;
   name: string;
+  /** Slug of the item (e.g. the Faro change of a macro). */
+  slug: string;
   status_name: string;
   /** Repo of the item. Epics have none; tasks use their macro's. */
   repo_id: number | null;
@@ -101,6 +105,7 @@ function taskNode(task: TaskNode, macro: MacroNode, repoNames: RepoNames): TodoN
     type: "task",
     id: task.id,
     name: task.name,
+    slug: task.slug,
     status_name: task.status_name,
     repo_id: macro.repo_id,
     repo_path: macro.repo_path,
@@ -116,6 +121,7 @@ function macroNode(macro: MacroNode, repoNames: RepoNames): TodoNode {
     type: "macro",
     id: macro.id,
     name: macro.name,
+    slug: macro.slug,
     status_name: macro.status_name,
     repo_id: macro.repo_id,
     repo_path: macro.repo_path,
@@ -137,6 +143,7 @@ function epicNode(epic: EpicNode, repoNames: RepoNames): TodoNode {
     type: "epic",
     id: epic.id,
     name: epic.name,
+    slug: epic.slug,
     status_name: epic.status_name,
     repo_id: null,
     repo_path: null,
@@ -256,4 +263,23 @@ export async function moveTaskToMacro(taskId: number, macroId: number): Promise<
 /** Creates an epic in the project of the macro and puts the macro inside it. Returns the epic. */
 export async function createEpicForMacro(macroId: number, input: ItemInput): Promise<ItemDetail> {
   return invoke<ItemDetail>("create_epic_for_macro", { macroId, input });
+}
+
+/** Backend event: macro `from` was merged into `into` (and deleted), notes included. */
+export const MACROS_MERGED = "macros-merged";
+/** Backend event: a macro got a branch or an issue from its terminal. */
+export const MACRO_LINKED = "macro-linked";
+
+export type MacrosMerged = { from: number; into: number };
+
+/** Listens to the merges of macros. Outside Tauri it never fires. */
+export async function onMacrosMerged(handler: (merged: MacrosMerged) => void): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {};
+  return listen<MacrosMerged>(MACROS_MERGED, (message) => handler(message.payload));
+}
+
+/** Listens to the branches and issues linked to macros from their terminals. */
+export async function onMacroLinked(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {};
+  return listen(MACRO_LINKED, () => handler());
 }

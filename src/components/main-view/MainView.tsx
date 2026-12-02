@@ -3,8 +3,8 @@ import { ItemDialog } from "~/components/item-editor/ItemDialog";
 import type { ItemEditorTarget } from "~/components/item-editor/itemEditorTarget";
 import { ResizeHandle } from "~/components/layout/ResizeHandle";
 import { useTranslation } from "~/i18n";
-import { findTodoPath, moveMacroToEpic, moveTaskToMacro } from "~/lib/api/items";
-import type { ItemType, TodoNode } from "~/lib/api/items";
+import { findTodoPath, moveMacroToEpic, moveTaskToMacro, onMacrosMerged } from "~/lib/api/items";
+import type { ItemDetail, ItemType, TodoNode } from "~/lib/api/items";
 import { parentRef } from "~/lib/itemRules";
 import { useProjectSelectionRequest, usePublishLocation } from "./CurrentLocationProvider";
 import { FileExplorer } from "./explorer/FileExplorer";
@@ -80,10 +80,21 @@ export function MainView({ projectId, active }: { projectId: number; active: boo
     setEditor({ mode: "edit", type: item.type, id: item.id });
   }
 
-  function saved() {
+  // The saved item may be another one: a macro given the branch of another macro was
+  // merged into it.
+  function saved(item: ItemDetail) {
     setEditor(null);
+    setSelectedKey(`${item.kind}_${item.id}`);
     reload();
   }
+
+  // A selected macro merged into another one (from its terminal) leaves its place to it.
+  useEffect(() => {
+    const unlisten = onMacrosMerged(({ from, into }) =>
+      setSelectedKey((key) => (key === `macro_${from}` ? `macro_${into}` : key)),
+    );
+    return () => void unlisten.then((stop) => stop());
+  }, []);
 
   const moveItem = useCallback(
     (item: TodoNode, target: TodoNode) => {

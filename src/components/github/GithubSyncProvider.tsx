@@ -20,7 +20,7 @@ type GithubSyncContextValue = {
    */
   synced: ReadonlySet<number>;
   /** Synchronizes a project now. */
-  sync: (projectId: number) => void;
+  sync: (projectId: number, updateLocal?: boolean) => void;
 };
 
 const GithubSyncContext = createContext<GithubSyncContextValue | null>(null);
@@ -83,9 +83,9 @@ export function GithubSyncProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const sync = useCallback((projectId: number) => {
+  const sync = useCallback((projectId: number, updateLocal = false) => {
     // Errors also arrive through the finished event, which updates the state.
-    syncGithub(projectId).catch((error: unknown) => console.error("GitHub sync failed", error));
+    syncGithub(projectId, updateLocal).catch((error: unknown) => console.error("GitHub sync failed", error));
   }, []);
 
   const value = useMemo(() => ({ syncing, errors, synced, sync }), [syncing, errors, synced, sync]);

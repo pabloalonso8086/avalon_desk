@@ -42,3 +42,12 @@ export async function resizeTerminal(id: number, cols: number, rows: number): Pr
 export async function closeTerminal(id: number): Promise<void> {
   await invoke("terminal_close", { id });
 }
+
+/**
+ * Links a terminal to the macro that sends it a command: the branches and issues Claude
+ * Code creates there are linked to that macro (merging it into another macro that already
+ * has them).
+ */
+export async function linkTerminal(id: number, macroId: number): Promise<void> {
+  await invoke("terminal_link", { id, macroId });
+}

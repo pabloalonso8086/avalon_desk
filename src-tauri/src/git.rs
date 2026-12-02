@@ -1,4 +1,5 @@
-//! Read-only git queries on the local clone of a repo (`repos.path`).
+//! Git on the local clone of a repo (`repos.path`): read-only queries, and the update
+//! from its remotes of *Refresh* (`update_from_remote`).
 
 use std::io;
 use std::path::Path;
@@ -36,10 +37,72 @@ fn parse_head(text: &str) -> Option<String> {
     }
 }
 
+/// Brings the local clone in `path` up to date with its remotes: fetches every remote
+/// (pruning deleted branches) and fast-forwards the checked-out branch to its upstream.
+/// Never merges nor touches local changes: if the branch diverged or local changes would
+/// be overwritten, git refuses and its message is the error. Nothing is merged when HEAD
+/// is detached, the branch has no upstream or it is already up to date.
+///
+/// `token`: GitHub token of the repo account, sent only to github.com over HTTPS (an SSH
+/// remote uses its keys). It goes in the environment, never in the command line.
+pub fn update_from_remote(path: &Path, token: Option<&str>) -> io::Result<()> {
+    let env = auth_env(token);
+    run_git_with(path, &["fetch", "--all", "--prune"], &env)?;
+    if current_branch(path)?.is_none() {
+        return Ok(());
+    }
+    // Fails when the branch has no upstream: nothing to update.
+    if run_git(path, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).is_err() {
+        return Ok(());
+    }
+    let behind = run_git(path, &["rev-list", "--count", "HEAD..@{u}"])?;
+    if behind.trim() == "0" {
+        return Ok(());
+    }
+    run_git(path, &["merge", "--ff-only", "@{u}"]).map(|_| ())
+}
+
+/// Environment for a git command that may go to the network: never asks for credentials
+/// (no console nor credential manager window) and, with a token, authenticates to
+/// github.com with it (`GIT_CONFIG_*`, git 2.31+).
+fn auth_env(token: Option<&str>) -> Vec<(&'static str, String)> {
+    let mut env = vec![("GIT_TERMINAL_PROMPT", "0".to_string()), ("GCM_INTERACTIVE", "never".to_string())];
+    if let Some(token) = token {
+        let credentials = base64(format!("x-access-token:{token}").as_bytes());
+        env.push(("GIT_CONFIG_COUNT", "1".to_string()));
+        env.push(("GIT_CONFIG_KEY_0", "http.https://github.com/.extraheader".to_string()));
+        env.push(("GIT_CONFIG_VALUE_0", format!("AUTHORIZATION: basic {credentials}")));
+    }
+    env
+}
+
+/// Standard base64 with padding.
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |n, (i, &b)| n | u32::from(b) << (16 - 8 * i));
+        for i in 0..4 {
+            if i <= chunk.len() {
+                text.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 0x3f) as usize]));
+            } else {
+                text.push('=');
+            }
+        }
+    }
+    text
+}
+
 /// Runs `git -C path <args>` without a console window and returns its stdout.
 fn run_git(path: &Path, args: &[&str]) -> io::Result<String> {
+    run_git_with(path, args, &[])
+}
+
+/// `run_git` with extra environment variables.
+fn run_git_with(path: &Path, args: &[&str], env: &[(&str, String)]) -> io::Result<String> {
     let mut command = Command::new("git");
     command.arg("-C").arg(path).args(args);
+    command.envs(env.iter().map(|(key, value)| (*key, value.as_str())));
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -102,6 +165,24 @@ mod tests {
                 Branch { name: "main".to_string(), local: true, remote: true },
             ]
         );
+    }
+
+    #[test]
+    fn encodes_base64_with_padding() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"x-access-token:abc"), "eC1hY2Nlc3MtdG9rZW46YWJj");
+    }
+
+    #[test]
+    fn auth_env_sends_the_token_only_to_github() {
+        let env = auth_env(Some("abc"));
+        assert!(env.contains(&("GIT_TERMINAL_PROMPT", "0".to_string())));
+        assert!(env.contains(&("GIT_CONFIG_KEY_0", "http.https://github.com/.extraheader".to_string())));
+        assert!(env.contains(&("GIT_CONFIG_VALUE_0", "AUTHORIZATION: basic eC1hY2Nlc3MtdG9rZW46YWJj".to_string())));
+        assert!(!auth_env(None).iter().any(|(key, _)| key.starts_with("GIT_CONFIG")));
     }
 
     #[test]
