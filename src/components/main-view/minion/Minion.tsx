@@ -81,6 +81,8 @@ export function Minion({ projectId, item }: { projectId: number; item: TodoNode 
           {own.map((session) => (
             <TerminalView
               key={session.repoId}
+              projectId={session.projectId}
+              repoId={session.repoId}
               cwd={session.cwd}
               visible={session.repoId === shownRepo}
               onExit={() => remove(session.repoId)}

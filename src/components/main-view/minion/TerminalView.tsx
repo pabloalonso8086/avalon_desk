@@ -1,8 +1,11 @@
 import type { ITheme, Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { MouseEvent } from "react";
+import type { ContextMenuPoint } from "~/components/context-menu/ContextMenu";
 import type { AgentState } from "~/lib/api/terminal";
 import { closeTerminal, openTerminal, resizeTerminal, writeTerminal } from "~/lib/api/terminal";
+import { TerminalContextMenu } from "./TerminalContextMenu";
 
 /** Terminal colors and font, from the variables of the active theme. */
 function themeOf(element: HTMLElement): { theme: ITheme; fontFamily: string } {
@@ -24,8 +27,12 @@ function themeOf(element: HTMLElement): { theme: ITheme; fontFamily: string } {
  * The session lives as long as the component: unmounting it ends the shell. Hidden
  * terminals keep running; the size is adapted when they are shown again.
  * xterm.js is loaded on demand: it only works in the browser (not in the prerender).
+ * Right click (or the context menu key) opens `TerminalContextMenu` instead of the native
+ * menu.
  */
 export function TerminalView({
+  projectId,
+  repoId,
   cwd,
   visible,
   onExit,
@@ -34,6 +41,10 @@ export function TerminalView({
   onInput,
   onOpen,
 }: {
+  /** Project whose workspace Claude gets when launched from the menu. */
+  projectId: number;
+  /** Repository of the terminal. */
+  repoId: number;
   cwd: string;
   visible: boolean;
   /** The shell is open, with this backend session id (to write to it from elsewhere). */
@@ -50,6 +61,7 @@ export function TerminalView({
   const ref = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const callbacks = useRef({ onExit, onError, onAgent, onInput, onOpen });
+  const [menu, setMenu] = useState<{ at: ContextMenuPoint; selection: string } | null>(null);
 
   useEffect(() => {
     callbacks.current = { onExit, onError, onAgent, onInput, onOpen };
@@ -141,5 +153,30 @@ export function TerminalView({
     if (visible) terminalRef.current?.focus();
   }, [visible]);
 
-  return <div ref={ref} className="terminal-view" hidden={!visible} />;
+  function openMenu(event: MouseEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setMenu({ at: { x: event.clientX, y: event.clientY }, selection: terminalRef.current?.getSelection() ?? "" });
+  }
+
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    terminalRef.current?.focus();
+  }, []);
+
+  return (
+    <>
+      <div ref={ref} className="terminal-view" hidden={!visible} onContextMenu={openMenu} />
+      {menu && (
+        <TerminalContextMenu
+          at={menu.at}
+          projectId={projectId}
+          repoId={repoId}
+          selection={menu.selection}
+          paste={(text) => terminalRef.current?.paste(text)}
+          notice={(message) => terminalRef.current?.write(`\r\n\x1b[33m${message}\x1b[0m\r\n`)}
+          onClose={closeMenu}
+        />
+      )}
+    </>
+  );
 }

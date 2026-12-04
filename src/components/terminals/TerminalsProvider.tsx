@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { onMacroLinked, onMacrosMerged } from "~/lib/api/items";
+import { onItemsChanged, onMacroLinked, onMacrosMerged } from "~/lib/api/items";
 import type { AgentState } from "~/lib/api/terminal";
 import { linkTerminal, writeTerminal } from "~/lib/api/terminal";
 import { notifyItemsChanged } from "~/lib/events";
@@ -143,7 +143,7 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
 
   // A macro merged into another one (`macros-merged`): its terminals now belong to the
   // other macro, and the views reload their items. Same reload when a terminal linked a
-  // branch or an issue to its macro.
+  // branch or an issue to its macro, or when Claude planned items with the Avalon MCP.
   useEffect(() => {
     const unlisteners = [
       onMacrosMerged(({ from, into }) => {
@@ -155,6 +155,7 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
         notifyItemsChanged();
       }),
       onMacroLinked(notifyItemsChanged),
+      onItemsChanged(notifyItemsChanged),
     ];
     return () => {
       for (const unlisten of unlisteners) void unlisten.then((stop) => stop());

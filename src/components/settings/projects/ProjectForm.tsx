@@ -10,11 +10,12 @@ import { listGithubAccounts, setRepoGithubAccount } from "~/lib/api/githubAccoun
 import type { GithubAccount } from "~/lib/api/githubAccounts";
 import { createProject, updateProject } from "~/lib/api/projects";
 import type { ProjectDetail, ProjectInput } from "~/lib/api/projects";
-import { listRepos, updateRepoPath } from "~/lib/api/repos";
-import type { Repo } from "~/lib/api/repos";
+import { listRepos, updateRepoDetails, updateRepoPath } from "~/lib/api/repos";
+import type { Repo, RepoRole } from "~/lib/api/repos";
 import { DEFAULT_STATUS_NAME } from "~/lib/api/statuses";
 import type { Status } from "~/lib/api/statuses";
 import { fromDateInput, slugify, toDateInput } from "~/lib/format";
+import { AddExistingRepoForm } from "./AddExistingRepoForm";
 import { NewRepoForm } from "./NewRepoForm";
 import { ProjectRepoList } from "./ProjectRepoList";
 
@@ -25,8 +26,10 @@ type Message = { kind: "success" | "error"; text: string };
  * filled from the catalog it shows "Update".
  * The parent remounts it (via `key`) to load another project or reset it.
  *
- * Repositories belong to the project: only its own are listed, and "Add repository"
- * creates one already in the project. So a new project must be created before adding them.
+ * Repositories: its own and the ones added from other projects (its workspace). "Add
+ * repository" creates one already in the project and "Add existing repository" adds one of
+ * another project, both saved right away. So a new project must be created before adding
+ * them. Path, role, description and account belong to the repo and are saved with "Update".
  */
 export function ProjectForm({
   project,
@@ -55,11 +58,18 @@ export function ProjectForm({
   const [paths, setPaths] = useState<Record<number, string>>({});
   // GitHub account chosen in the form, by repo id. Saved on the repo itself.
   const [accountIds, setAccountIds] = useState<Record<number, number | null>>({});
+  // Role and description edited in the form, by repo id. Saved on the repo itself.
+  const [roles, setRoles] = useState<Record<number, RepoRole | null>>({});
+  const [descriptions, setDescriptions] = useState<Record<number, string>>({});
   const [accounts, setAccounts] = useState<GithubAccount[]>([]);
+  // Changes when repos are added or removed: the lists are loaded again.
+  const [reposVersion, setReposVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
   const pathOf = (repo: Repo) => paths[repo.id] ?? repo.path ?? "";
+  const roleOf = (repo: Repo) => (repo.id in roles ? (roles[repo.id] ?? null) : repo.role);
+  const descriptionOf = (repo: Repo) => descriptions[repo.id] ?? repo.description ?? "";
   const accountOf = (repo: Repo) => (repo.id in accountIds ? (accountIds[repo.id] ?? null) : repo.github_account_id);
   // With epics or macros, the project status only changes through propagation.
   const statusLocked = project?.has_children ?? false;
@@ -77,7 +87,7 @@ export function ProjectForm({
     return () => {
       cancelled = true;
     };
-  }, [projectId, t]);
+  }, [projectId, reposVersion, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,6 +117,13 @@ export function ProjectForm({
     setRepos((current) =>
       [...current, repo].sort((a, b) => a.url.localeCompare(b.url, undefined, { sensitivity: "base" })),
     );
+    setReposVersion((version) => version + 1);
+    onReposChanged();
+  }
+
+  // Linked: listed again from the database, keeping what is being edited.
+  function reposLinkedOrUnlinked() {
+    setReposVersion((version) => version + 1);
     onReposChanged();
   }
 
@@ -120,17 +137,30 @@ export function ProjectForm({
     setBusy(true);
     setMessage(null);
     try {
-      // Paths and accounts first: they belong to the repos, not to the project.
+      // Paths, roles, descriptions and accounts first: they belong to the repos, not to the project.
       const savedRepos: Repo[] = [];
       for (const repo of repos) {
         const path = pathOf(repo).trim();
         if (path !== (repo.path ?? "")) await updateRepoPath(repo.id, path);
+        const role = roleOf(repo);
+        const description = descriptionOf(repo).trim();
+        if (role !== repo.role || description !== (repo.description ?? "")) {
+          await updateRepoDetails(repo.id, role, description);
+        }
         const accountId = accountOf(repo);
         if (accountId !== repo.github_account_id) await setRepoGithubAccount(repo.id, accountId);
-        savedRepos.push({ ...repo, path: path || null, github_account_id: accountId });
+        savedRepos.push({
+          ...repo,
+          path: path || null,
+          role,
+          description: description || null,
+          github_account_id: accountId,
+        });
       }
       setRepos(savedRepos);
       setPaths({});
+      setRoles({});
+      setDescriptions({});
       setAccountIds({});
 
       const input: ProjectInput = {
@@ -177,14 +207,23 @@ export function ProjectForm({
       ) : (
         <>
           <ProjectRepoList
+            projectId={projectId}
             repos={repos}
             pathOf={pathOf}
             onPathChange={(repoId, path) => setPaths((current) => ({ ...current, [repoId]: path }))}
+            roleOf={roleOf}
+            onRoleChange={(repoId, role) => setRoles((current) => ({ ...current, [repoId]: role }))}
+            descriptionOf={descriptionOf}
+            onDescriptionChange={(repoId, description) =>
+              setDescriptions((current) => ({ ...current, [repoId]: description }))
+            }
             accounts={accounts}
             accountOf={accountOf}
             onAccountChange={(repoId, accountId) => setAccountIds((current) => ({ ...current, [repoId]: accountId }))}
+            onUnlinked={reposLinkedOrUnlinked}
           />
           <NewRepoForm projectId={projectId} onCreated={repoCreated} />
+          <AddExistingRepoForm projectId={projectId} reload={reposVersion} onLinked={reposLinkedOrUnlinked} />
         </>
       )}
 

@@ -85,6 +85,16 @@
       }
     }
   },
+  "personalMenuItem": {
+    "languages": {
+      "en": {
+        "label": "Personal"
+      },
+      "es": {
+        "label": "Personal"
+      }
+    }
+  },
   "projectMenu": {
     "languages": {
       "en": {
@@ -118,6 +128,26 @@
       "es": {
         "label": "Opciones del elemento",
         "createChange": "Crear cambio desde specs"
+      }
+    }
+  },
+  "terminalContextMenu": {
+    "languages": {
+      "en": {
+        "label": "Terminal options",
+        "copy": "Copy",
+        "paste": "Paste",
+        "errorNotInProject": "Avalon: the repository is not part of this project.",
+        "errorNoPath": "Avalon: the repository has no local folder.",
+        "errorLaunch": "Avalon: could not prepare the Claude launch."
+      },
+      "es": {
+        "label": "Opciones de la terminal",
+        "copy": "Copiar",
+        "paste": "Pegar",
+        "errorNotInProject": "Avalon: el repositorio no es de este proyecto.",
+        "errorNoPath": "Avalon: el repositorio no tiene carpeta local.",
+        "errorLaunch": "Avalon: no se ha podido preparar el lanzamiento de Claude."
       }
     }
   },
@@ -509,13 +539,89 @@
         "path": "Local path",
         "account": "GitHub account",
         "accountAuto": "Automatic (organization rule or default account)",
-        "noAccounts": "Add accounts in Settings > Accounts."
+        "noAccounts": "Add accounts in Settings > Accounts.",
+        "linked": "Added from another project. Path, role, description and account are shared with every project that uses it.",
+        "description": "Description",
+        "descriptionHint": "What Claude should look for in this repository when it works on another one of the project."
       },
       "es": {
         "path": "Ruta local",
         "account": "Cuenta de GitHub",
         "accountAuto": "Automática (regla de organización o cuenta por defecto)",
-        "noAccounts": "Añade cuentas en Ajustes > Cuentas."
+        "noAccounts": "Añade cuentas en Ajustes > Cuentas.",
+        "linked": "Añadido desde otro proyecto. La ruta, el rol, la descripción y la cuenta se comparten con todos los proyectos que lo usan.",
+        "description": "Descripción",
+        "descriptionHint": "Qué debe buscar Claude en este repositorio cuando trabaje en otro del proyecto."
+      }
+    }
+  },
+  "repoRoleSelect": {
+    "languages": {
+      "en": {
+        "label": "Role",
+        "hint": "What the repository is in the project's workspace.",
+        "none": "Not set",
+        "frontend": "Frontend",
+        "api": "API",
+        "docs": "Documentation",
+        "architecture": "Architecture",
+        "ui-lib": "UI components",
+        "tests": "Tests",
+        "other": "Other"
+      },
+      "es": {
+        "label": "Rol",
+        "hint": "Qué es el repositorio en el workspace del proyecto.",
+        "none": "Sin indicar",
+        "frontend": "Frontend",
+        "api": "API",
+        "docs": "Documentación",
+        "architecture": "Arquitectura",
+        "ui-lib": "Componentes UI",
+        "tests": "Tests",
+        "other": "Otro"
+      }
+    }
+  },
+  "unlinkRepoButton": {
+    "languages": {
+      "en": {
+        "remove": "Remove from project",
+        "errorInUse": "Macros of this project use the repository. Move or remove them first.",
+        "errorPrimary": "It is the project's own repository: it cannot be removed.",
+        "errorGeneric": "Could not remove the repository:"
+      },
+      "es": {
+        "remove": "Quitar del proyecto",
+        "errorInUse": "Hay macros de este proyecto que usan el repositorio. Muévelas o quítalas antes.",
+        "errorPrimary": "Es un repositorio propio del proyecto: no se puede quitar.",
+        "errorGeneric": "No se ha podido quitar el repositorio:"
+      }
+    }
+  },
+  "addExistingRepoForm": {
+    "languages": {
+      "en": {
+        "title": "Existing repository",
+        "repo": "Repository",
+        "choose": "Choose a repository",
+        "hint": "A repository of another project. It keeps syncing with GitHub into its own project.",
+        "noneLeft": "There are no repositories of other projects left to add.",
+        "add": "Add existing repository",
+        "errorAlreadyIn": "The project already uses this repository",
+        "errorLoad": "Could not load the repositories:",
+        "errorGeneric": "Could not add the repository:"
+      },
+      "es": {
+        "title": "Repositorio existente",
+        "repo": "Repositorio",
+        "choose": "Elige un repositorio",
+        "hint": "Un repositorio de otro proyecto. Se sigue sincronizando con GitHub en su propio proyecto.",
+        "noneLeft": "No quedan repositorios de otros proyectos por añadir.",
+        "add": "Añadir repositorio existente",
+        "errorAlreadyIn": "El proyecto ya usa este repositorio",
+        "errorLoad": "No se han podido cargar los repositorios:",
+        "errorGeneric": "No se ha podido añadir el repositorio:"
       }
     }
   },
@@ -630,6 +736,72 @@
         "moveError": "No se ha podido mover el elemento:",
         "moveOtherProject": "Un elemento solo se puede mover dentro de su proyecto",
         "moveOtherRepo": "Una tarea que viene de un issue de GitHub solo se puede mover a una macro de su repositorio"
+      }
+    }
+  },
+  "personalView": {
+    "languages": {
+      "en": {
+        "resizeTree": "Resize the item tree",
+        "resizeCalendar": "Resize the calendar"
+      },
+      "es": {
+        "resizeTree": "Cambiar el ancho del árbol de elementos",
+        "resizeCalendar": "Cambiar el ancho del calendario"
+      }
+    }
+  },
+  "personalTree": {
+    "languages": {
+      "en": {
+        "title": "Personal",
+        "label": "Items of every project",
+        "loading": "Loading…",
+        "empty": "There are no projects yet",
+        "loadError": "Could not load the items:"
+      },
+      "es": {
+        "title": "Personal",
+        "label": "Elementos de todos los proyectos",
+        "loading": "Cargando…",
+        "empty": "Aún no hay proyectos",
+        "loadError": "No se han podido cargar los elementos:"
+      }
+    }
+  },
+  "personalDeadline": {
+    "languages": {
+      "en": {
+        "label": "Deadline"
+      },
+      "es": {
+        "label": "Fecha límite"
+      }
+    }
+  },
+  "personalCalendar": {
+    "languages": {
+      "en": {
+        "label": "Deadlines calendar"
+      },
+      "es": {
+        "label": "Calendario de fechas límite"
+      }
+    }
+  },
+  "calendarToolbar": {
+    "languages": {
+      "en": {
+        "label": "Calendar navigation",
+        "previous": "Previous month",
+        "today": "Current month",
+        "next": "Next month"
+      },
+      "es": {
+        "label": "Navegación del calendario",
+        "previous": "Mes anterior",
+        "today": "Mes actual",
+        "next": "Mes siguiente"
       }
     }
   },

@@ -51,3 +51,13 @@ export async function closeTerminal(id: number): Promise<void> {
 export async function linkTerminal(id: number, macroId: number): Promise<void> {
   await invoke("terminal_link", { id, macroId });
 }
+
+/**
+ * Writes the workspace files of the terminal of `repoId` in `projectId` and returns the
+ * command line that launches Claude Code with them: the other repos of the project to
+ * consult (read only) and the map of the workspace. Fails with `claude_repo_not_in_project`
+ * or `claude_repo_no_path`.
+ */
+export async function claudeLaunchCommand(projectId: number, repoId: number): Promise<string> {
+  return invoke<string>("claude_launch_command", { projectId, repoId });
+}

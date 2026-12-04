@@ -72,7 +72,8 @@ De arriba abajo:
 El logo de la aplicación no va en el sidebar, sino en la barra de título.
 
 1. **Menú "Home"**: de momento sin funcionalidad.
-2. **Listado de proyectos**: cada proyecto es una entrada del menú.
+2. **Menú "Personal"**: abre la vista *Personal* (ruta `/personal`). Se marca mientras está abierta.
+3. **Listado de proyectos**: cada proyecto es una entrada del menú.
    - Va dentro de un div con scroll vertical si el contenido supera el alto.
    - El texto que no cabe en horizontal se corta con "…".
    - Cada proyecto ocupa dos líneas, alineadas a la izquierda y sin espaciado propio:
@@ -88,7 +89,7 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
    - Al terminar una sincronización con GitHub, la vista del proyecto recarga sus ítems.
    - El backend guarda el resultado de la última sincronización de cada proyecto; al arrancar, el frontend se lo pide, porque la sincronización de arranque puede acabar antes de que la vista escuche sus eventos.
    - Al añadir o quitar repositorios de un proyecto, el listado se recarga.
-3. **Terminales**: lista de las terminales en ejecución, para ver de un vistazo cuántas hay.
+4. **Terminales**: lista de las terminales en ejecución, para ver de un vistazo cuántas hay.
    - Título "Terminales" con el icono `terminal` de codicons delante y, a la derecha, un botón `add` (codicons) que abre una terminal en la carpeta del repositorio del ítem seleccionado en la vista de proyecto activa (ver *Panel inferior: terminal*). Las terminales de repositorios distintos se acumulan en la lista. Deshabilitado si ese repositorio ya tiene una terminal abierta (de esa macro o de otra: el tooltip dice cuál la tiene, ver *Bloqueo de repositorio* en `spec/data-model.md`), fuera de una vista de proyecto, sin macro seleccionada, sin repositorio o sin `path` (el tooltip dice por qué).
    - Cada terminal se llama como el final de la URL de su repositorio, sin `.git` (`https://github.com/org/avalon.git` → `avalon`). Si no se puede leer la URL, se usa el nombre de la carpeta.
    - Cada terminal ocupa dos líneas, alineadas a la izquierda y sin espacios propios:
@@ -107,7 +108,7 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
      - Limitación: si se interrumpe a Claude (Esc) no salta ningún hook, así que el estado sigue en *trabajando* hasta la siguiente petición.
    - Al pulsar una terminal se abre su proyecto y se muestra en el panel inferior del minion. Se marca la terminal que está en pantalla.
    - Ocupa como máximo el 40 % del alto del sidebar; si no cabe, hace scroll. Sin terminales, muestra un aviso. Si una terminal no se puede abrir, aparece un error bajo el título.
-4. **Menú "Ajustes"**: fijo en la parte inferior. Abre la vista *Ajustes* (ruta `/settings`). Cada ajuste indica dónde se guarda: en `settings.json` o en la base de datos (ver `spec/data-model.md`).
+5. **Menú "Ajustes"**: fijo en la parte inferior. Abre la vista *Ajustes* (ruta `/settings`). Cada ajuste indica dónde se guarda: en `settings.json` o en la base de datos (ver `spec/data-model.md`).
 
 El listado de proyectos se recarga cuando se crea o actualiza un proyecto (evento de ventana `avalon:projects-changed`).
 
@@ -144,14 +145,17 @@ Se guarda en la base de datos (`projects`, `repos`).
 - **Slug:** se genera a partir del nombre mientras no se edite a mano. Es editable. Al guardar, el backend lo normaliza y lo hace único con `_2`, `_3`… Si se deja vacío, se genera del nombre.
 - **Estado:** desplegable con todos los estados. Por defecto, `Triage`. Si el proyecto tiene épicas o macros, el desplegable está bloqueado y muestra un aviso: su estado solo cambia por propagación. El backend también lo impone e ignora el estado recibido. Al pasar a `Done`, `Published` o `Canceled` se rellena `closed_at`; con cualquier otro estado se vacía. La propagación a ítems inferiores se aplicará cuando existan épicas y macros.
 - **Fecha límite:** opcional, vacía por defecto. Se guarda como Unix segundos a las 00:00 locales.
-- **Repositorios:** cada repositorio pertenece a un único proyecto, así que solo se listan los del proyecto que se edita.
+- **Repositorios:** el workspace del proyecto: sus repositorios propios (los creados desde él, su proyecto principal) y los añadidos desde otros proyectos (ver `project_repos` en `spec/data-model.md`).
   - Un proyecto nuevo no tiene repositorios: la sección muestra un aviso hasta que se pulsa "Crear".
-  - Lista de repositorios del proyecto. Cada uno muestra su URL y su ruta local editable.
+  - Lista de repositorios del proyecto. Cada uno muestra su URL, su ruta local editable, su **rol** y su **descripción**. Los añadidos desde otro proyecto llevan un aviso atenuado: la ruta, el rol, la descripción y la cuenta se comparten con todos los proyectos que lo usan.
+  - **Rol** (`RepoRoleSelect`): desplegable con *Sin indicar*, Frontend, API, Documentación, Arquitectura, Componentes UI, Tests y Otro.
+  - **Descripción** (`TextAreaField`): texto libre de varias líneas; qué debe buscar Claude en ese repositorio cuando trabaje en otro del proyecto. Rol y descripción aparecen en el mapa del workspace (`WORKSPACE.md`).
   - Formulario de repositorio nuevo (URL + ruta). "Añadir repositorio" lo guarda en el momento, ya asociado al proyecto; no hace falta pulsar "Actualizar". Pulsar Enter en sus campos solo añade el repositorio, nunca guarda el proyecto. Una URL repetida (en cualquier proyecto) da error.
+  - Formulario de **repositorio existente** (`AddExistingRepoForm`): desplegable con los repositorios de otros proyectos que este aún no usa, como `URL (proyecto)`. "Añadir repositorio existente" lo añade en el momento. Sin repositorios por añadir, el desplegable se deshabilita con un aviso. El repositorio se sigue sincronizando con GitHub en su proyecto principal.
   - **Ruta (`PathField`):** input de texto editable más el botón "Examinar…", que abre el selector de carpetas nativo y escribe el resultado en el input. Si se edita a mano, al perder el foco se comprueba que la carpeta existe. Si no existe, el borde se pone rojo, pero no se bloquea el guardado.
-  - Las rutas editadas se guardan con el proyecto: al pulsar "Actualizar", primero se actualizan las rutas cambiadas y después el proyecto.
+  - Las rutas, roles y descripciones editados se guardan con el proyecto: al pulsar "Actualizar", primero se actualizan los repositorios cambiados y después el proyecto.
   - **Cuenta de GitHub** (solo repos de `github.com`): desplegable con las cuentas del ajuste *Accounts* más la opción "Automática" (regla de organización o cuenta por defecto). Al lado, el botón "Detectar": prueba las cuentas (primero la de por defecto) y elige la primera con acceso al repositorio; si ninguna tiene acceso, lo dice. La cuenta se guarda con el proyecto, como las rutas.
-  - De momento no se pueden quitar repositorios.
+  - Los repositorios añadidos desde otro proyecto tienen el botón "Quitar del proyecto" (`UnlinkRepoButton`), que lo quita en el momento. Da error si alguna macro del proyecto usa el repositorio. Los repositorios propios no se pueden quitar.
 
 Vacío, el botón es **"Crear"**. Al guardar, el formulario pasa a modo edición del proyecto guardado.
 
@@ -198,7 +202,7 @@ Listado de las épicas, macros y tareas del proyecto.
 - Pulsar el proyecto en el menú lateral o en la barra de título lo deja como ítem en curso (quita la selección del ToDo).
 - Doble clic en un ítem (o F2 con el foco en él) abre su popup de edición.
 - Botón derecho en un ítem (o la tecla de menú contextual) lo selecciona y abre su **menú contextual** (`TodoItemContextMenu`). Por ahora tiene una sola opción:
-  - **Crear cambio desde specs** (icono `lighthouse` de lucide): escribe en la terminal del repositorio de la macro `/faro:cambio <slug>` con su fichero de notas como specs (ver *Specs desde las notas* en `spec/data-model.md`) y muestra esa terminal. Solo habilitada en macros cuyo repositorio tenga una terminal abierta (la haya abierto cualquier macro) con Claude Code esperando órdenes (*idle* o *done*).
+  - **Crear cambio desde specs** (icono `lighthouse` de lucide): escribe en la terminal del repositorio de la macro `/faro:cambio <slug>` con su fichero de notas como specs (ver *Specs desde las notas* en `spec/data-model.md`) y muestra esa terminal (abre el proyecto de la terminal si no está en pantalla, p. ej. desde *Personal*). Solo habilitada en macros cuyo repositorio tenga una terminal abierta (la haya abierto cualquier macro) con Claude Code esperando órdenes (*idle* o *done*).
 
 **Arrastrar elementos:** un elemento se arrastra con el ratón y se suelta sobre su nuevo superior del mismo proyecto:
 - Una macro sobre una épica (se mueve con sus tareas).
@@ -251,6 +255,22 @@ Popup modal para crear o editar épicas, macros y tareas (los proyectos se edita
 
 Al cambiar el estado se aplica la propagación descrita en `spec/data-model.md`: hacia abajo a todos los ítems inferiores, y hacia arriba por estado común de los hermanos o por `priority`. Si el ítem tiene ítems inferiores, antes de guardar se muestra un mensaje de confirmación, que será su propio componente con los textos en i18n.
 
+## Personal (`PersonalView`)
+
+Se abre con el menú *Personal* del sidebar (ruta `/personal`). Es un clon de la vista de proyecto con los ítems de **todos** los proyectos, en tres columnas separadas por separadores arrastrables (anchos no guardados: árbol 360 px, entre 240 y 960; calendario 560 px, entre 360 y 1200):
+
+- **Izquierda: árbol** (`PersonalTree`). Proyecto → épica → macro → tarea, en el orden del sidebar. Cada nivel se sangra bajo su superior. Una sola línea por ítem, sin marco: botón de plegar/expandir, icono del tipo, nombre y, a la derecha, la fecha límite (fecha corta en el idioma de la interfaz; tooltip *Deadline: <fecha>*). Los proyectos son solo raíces: un clic los pliega o expande; no se seleccionan ni se editan aquí.
+- **Centro: minion** (`PersonalMinion`). Solo la pestaña "Notes" del ítem seleccionado (el mismo fichero que en su proyecto). Sin selección, vacío. No hay terminal.
+- **Derecha: calendario** (`PersonalCalendar`). Un mes, en semanas completas de lunes a domingo; abre en el mes actual. Barra superior con el mes y tres botones de icono (Lucide `chevron-left`, `calendar-check`, `chevron-right`: mes anterior, actual y siguiente). Cada día muestra una tarjeta por épica, macro o tarea cuya fecha límite cae ese día (icono del tipo y nombre; tooltip *proyecto · nombre*). Los días de otros meses van atenuados y el de hoy, marcado con el color de acento.
+
+En el árbol y en el calendario, igual que en el ToDo:
+
+- Clic (o Enter/Espacio) selecciona el ítem en las dos columnas y muestra sus notas.
+- Doble clic (o F2) abre su popup de edición. Al guardar, la vista se recarga.
+- Botón derecho (o la tecla de menú contextual) lo selecciona y abre `TodoItemContextMenu`, con las mismas restricciones: *Crear cambio desde specs* solo en macros con repositorio cuya terminal esté abierta y con Claude Code esperando órdenes. Al usarlo se abre el proyecto de esa terminal para mostrarla.
+
+Los ítems se recargan al abrir la vista, al guardar un ítem y cuando cambian ítems o proyectos fuera de ella (`avalon:items-changed`, `avalon:projects-changed`).
+
 ## minion
 
 Dos paneles apilados en vertical, separados por una barra que se arrastra para cambiar la altura.
@@ -283,4 +303,9 @@ Dos paneles apilados en vertical, separados por una barra que se arrastra para c
 - **Una terminal por repositorio, de una macro:** cada terminal está asociada a un repositorio y a la macro que la abrió, que bloquea el repositorio hasta que se cierra (ver *Bloqueo de repositorio* en `spec/data-model.md`). Con varios repositorios se puede abrir una terminal en cada uno. Al seleccionar una macro, se muestra la terminal de su repositorio si existe; si no, el panel sigue mostrando la última. Las demás siguen vivas, ocultas.
 - Si el shell termina (p. ej. `exit`), la terminal se cierra, desaparece de la lista del sidebar y el botón `add` vuelve a abrir una nueva.
 - El alto se ajusta con el separador y no se guarda (280 px, entre 100 y 900).
+- **Menú contextual** (`TerminalContextMenu`): el botón derecho (o la tecla de menú contextual) sobre la terminal abre el menú propio en lugar del nativo. Tres secciones separadas por una línea (`ContextMenuSeparator`):
+  1. **claude** (icono `sparkles` de lucide, en el naranja de Claude, `--theme-color-claude`): escribe en la terminal la línea que arranca Claude Code con el workspace del proyecto (ver *Lanzar Claude con el workspace* en `spec/data-model.md`): los demás repositorios del proyecto, solo de consulta. Solo habilitada si Claude Code no se está ejecutando en esa terminal. Si no se puede preparar (el repositorio no es del proyecto o no tiene carpeta local), el motivo aparece en la terminal, en amarillo, sin enviarse al shell.
+  2. Comandos de Claude Code (icono `square-slash`): `/usage`, `/context`, `/compact` y `/status`, escritos tal cual (sin traducir). Solo habilitados con Claude Code esperando órdenes (*idle* o *done*).
+  3. **Copiar** (icono `copy`): copia el texto seleccionado al abrir el menú; deshabilitada sin selección. **Pegar** (icono `clipboard-paste`): pega el portapapeles como si se escribiera.
+  Al cerrarse el menú, el foco vuelve a la terminal.
 - **Barra superior** (`TerminalHeader`), a todo el ancho del panel, de la terminal mostrada: el icono `terminal` (codicons), el icono `github-alt` y el nombre del repositorio (el mismo que en el sidebar), y el icono `git-branch` con la rama activa en su carpeta ("HEAD separado" si está separado; nada fuera de un repositorio git). La rama se relee cada pocos segundos y al volver el foco, como en el sidebar. Texto pequeño y atenuado; los nombres que no caben se cortan con "…". Sin margin ni padding.

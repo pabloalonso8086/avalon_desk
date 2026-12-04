@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/005_github_accounts.sql"),
     include_str!("../../migrations/006_faro_statuses.sql"),
     include_str!("../../migrations/007_macro_github_details.sql"),
+    include_str!("../../migrations/008_workspace.sql"),
 ];
 
 /// Opens (or creates) the database and applies pending migrations.

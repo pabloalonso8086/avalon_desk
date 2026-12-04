@@ -74,6 +74,9 @@
   --theme-color-item-macro: #bc4c00;
   --theme-color-item-task: #1a7f37;
 
+  /* Claude Code (the "claude" option of the terminal menu) */
+  --theme-color-claude: #b54d2a;
+
   /* Terminal (minion) */
   --theme-color-terminal-bg: #f6f8fa;
   --theme-color-terminal-text: #1f2328;

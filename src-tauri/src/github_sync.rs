@@ -241,12 +241,14 @@ fn sync_repo(db: &Database, target: &RepoTarget, token: &str) -> Result<(), Stri
     github_sync::apply(&conn, &snapshot).map_err(|e| e.to_string())
 }
 
-/// Repos with a github.com URL, of one project or of all, grouped by project, with the
-/// account of each one.
+/// Repos with a github.com URL, of one project (its own and the ones it uses from other
+/// projects) or of all, grouped by primary project, with the account of each one. A repo
+/// always syncs into its primary project (`db/repos.rs`).
 fn github_repos(conn: &Connection, project_id: Option<i64>) -> rusqlite::Result<Vec<RepoTarget>> {
     let mut stmt = conn.prepare(
         "SELECT id, project_id, url, path FROM repos
          WHERE ?1 IS NULL OR project_id = ?1
+            OR id IN (SELECT repo_id FROM project_repos WHERE project_id = ?1)
          ORDER BY project_id, id",
     )?;
     let rows = stmt.query_map([project_id], |row| {

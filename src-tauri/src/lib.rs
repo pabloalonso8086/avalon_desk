@@ -1,5 +1,6 @@
 mod agent_state;
 mod claude_hooks;
+mod claude_launch;
 mod commands;
 mod db;
 mod explorer;
@@ -9,6 +10,7 @@ mod git;
 mod github;
 mod github_sync;
 mod macro_link;
+mod mcp;
 mod notes;
 mod paths;
 mod settings;
@@ -16,9 +18,11 @@ mod terminal;
 
 use std::sync::Mutex;
 
+use claude_launch::ClaudeLaunch;
 use commands::Database;
 use explorer_watch::ExplorerWatchers;
 use github_sync::GithubSync;
+use mcp::McpServer;
 use notes::Notes;
 use paths::AppPaths;
 use settings::Settings;
@@ -37,12 +41,15 @@ pub fn run() {
         .manage(settings)
         .manage(Notes::new(paths.notes_dir.clone()))
         .manage(Terminals::new(paths.agents_dir.clone()))
+        .manage(ClaudeLaunch::new(paths.workspaces_dir.clone()))
         .manage(ExplorerWatchers::default())
         .manage(GithubSync::default())
+        .manage(McpServer::default())
         .setup(move |app| {
             github_sync::start_background(app.handle().clone());
             claude_hooks::install();
             agent_state::start(app.handle().clone(), agents_dir);
+            mcp::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -56,6 +63,10 @@ pub fn run() {
             commands::list_repos,
             commands::create_repo,
             commands::update_repo_path,
+            commands::list_linkable_repos,
+            commands::link_repo,
+            commands::unlink_repo,
+            commands::update_repo_details,
             commands::path_exists,
             commands::get_settings,
             commands::set_sidebar_width,
@@ -95,7 +106,8 @@ pub fn run() {
             commands::terminal_write,
             commands::terminal_resize,
             commands::terminal_link,
-            commands::terminal_close
+            commands::terminal_close,
+            commands::claude_launch_command
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Tauri application");

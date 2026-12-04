@@ -82,6 +82,7 @@ pub fn list_menu(conn: &Connection) -> rusqlite::Result<Vec<ProjectMenuEntry>> {
     let mut stmt = conn.prepare(
         "SELECT p.id, p.slug, p.name,
                 EXISTS (SELECT 1 FROM repos r WHERE r.project_id = p.id)
+                    OR EXISTS (SELECT 1 FROM project_repos pr WHERE pr.project_id = p.id)
          FROM projects p
          ORDER BY p.name COLLATE NOCASE",
     )?;
@@ -101,6 +102,7 @@ pub fn list_catalog(conn: &Connection) -> rusqlite::Result<Vec<ProjectCatalogEnt
     let mut stmt = conn.prepare(
         "SELECT p.id, p.name, p.slug, s.name, p.deadline,
                 (SELECT COUNT(*) FROM repos r WHERE r.project_id = p.id)
+                    + (SELECT COUNT(*) FROM project_repos pr WHERE pr.project_id = p.id)
          FROM projects p
          JOIN statuses s ON s.id = p.status_id
          ORDER BY p.name COLLATE NOCASE",
@@ -319,12 +321,18 @@ mod tests {
         let other = create(&conn, &input("Other")).unwrap();
         repos::create(&conn, avalon.id, "https://example.com/a.git", None).unwrap();
         repos::create(&conn, avalon.id, "https://example.com/b.git", Some("C:/code/b")).unwrap();
-        repos::create(&conn, other.id, "https://example.com/c.git", None).unwrap();
+        let shared = repos::create(&conn, other.id, "https://example.com/c.git", None).unwrap();
 
         let catalog = list_catalog(&conn).unwrap();
         assert_eq!(catalog[0].name, "Avalon");
         assert_eq!(catalog[0].repo_count, 2);
         assert_eq!(catalog[0].status_name, "Triage");
+        assert_eq!(catalog[1].repo_count, 1);
+
+        // A repo of another project added to Avalon counts in both.
+        repos::link(&conn, avalon.id, shared.id).unwrap();
+        let catalog = list_catalog(&conn).unwrap();
+        assert_eq!(catalog[0].repo_count, 3);
         assert_eq!(catalog[1].repo_count, 1);
     }
 }

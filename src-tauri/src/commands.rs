@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager, State};
 
+use crate::claude_launch::ClaudeLaunch;
 use crate::db::github_accounts::{self, GithubAccount, OwnerRule};
 use crate::db::item_edit::{self, ItemDetail, ItemInput};
 use crate::db::item_move;
@@ -16,13 +17,14 @@ use crate::db::macro_merge;
 use crate::db::item_ref::{ItemKind, ItemRef};
 use crate::db::items::{self, ProjectTree};
 use crate::db::projects::{self, ProjectCatalogEntry, ProjectDetail, ProjectInput, ProjectMenuEntry};
-use crate::db::repos::{self, Repo};
+use crate::db::repos::{self, LinkableRepo, Repo};
 use crate::db::statuses::{self, Status};
 use crate::explorer::{self, DirEntry};
 use crate::explorer_watch::{ExplorerChange, ExplorerWatchers};
 use crate::git::{self, Branch};
 use crate::github::{self, AccountCheck, GhLogin};
 use crate::macro_link;
+use crate::mcp::McpServer;
 use crate::notes::Notes;
 use crate::settings::{AppSettings, MainViewLayout, PanelSize, Settings};
 use crate::terminal::{TerminalEvent, Terminals};
@@ -122,6 +124,39 @@ pub fn update_repo_path(db: State<'_, Database>, id: i64, path: Option<String>) 
     let path = optional_text(path);
     let conn = db.0.lock().map_err(to_message)?;
     repos::update_path(&conn, id, path.as_deref()).map_err(to_message)
+}
+
+/// Repos of other projects that the project can add to its workspace.
+#[tauri::command]
+pub fn list_linkable_repos(db: State<'_, Database>, project_id: i64) -> Result<Vec<LinkableRepo>, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    repos::list_linkable(&conn, project_id).map_err(to_message)
+}
+
+/// Adds an existing repo of another project to the workspace of a project.
+#[tauri::command]
+pub fn link_repo(db: State<'_, Database>, project_id: i64, repo_id: i64) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    repos::link(&conn, project_id, repo_id).map_err(to_message)
+}
+
+/// Removes a repo added to a project (`repo_primary_project`, `repo_in_use`).
+#[tauri::command]
+pub fn unlink_repo(db: State<'_, Database>, project_id: i64, repo_id: i64) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    repos::unlink(&conn, project_id, repo_id).map_err(to_message)
+}
+
+/// Changes the role and the description of a repo (`repo_unknown_role`).
+#[tauri::command]
+pub fn update_repo_details(
+    db: State<'_, Database>,
+    id: i64,
+    role: Option<String>,
+    description: Option<String>,
+) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    repos::update_details(&conn, id, role.as_deref(), description.as_deref()).map_err(to_message)
 }
 
 /// Whether the path is an existing folder. Used to flag (not block) wrong repo paths.
@@ -417,6 +452,22 @@ pub fn note_path(notes: State<'_, Notes>, kind: ItemKind, id: i64) -> Result<Str
 #[tauri::command]
 pub fn save_note(notes: State<'_, Notes>, kind: ItemKind, id: i64, content: String) -> Result<(), String> {
     notes.save(ItemRef::new(kind, id), &content).map_err(to_message)
+}
+
+/// Writes the workspace files of the terminal of `repo_id` in `project_id` and returns the
+/// command line that launches Claude Code with them (`claude_launch.rs`). Fails with
+/// `claude_repo_not_in_project` or `claude_repo_no_path`.
+#[tauri::command]
+pub fn claude_launch_command(
+    db: State<'_, Database>,
+    launch: State<'_, ClaudeLaunch>,
+    mcp: State<'_, McpServer>,
+    project_id: i64,
+    repo_id: i64,
+) -> Result<String, String> {
+    let access = mcp.access(project_id, repo_id);
+    let conn = db.0.lock().map_err(to_message)?;
+    launch.prepare(&conn, project_id, repo_id, access.as_ref())
 }
 
 /// Opens a shell in `cwd`. Its output arrives through `on_event`. Returns the session id.

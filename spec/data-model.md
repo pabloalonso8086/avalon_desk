@@ -126,12 +126,57 @@ Las tareas no tienen rama ni issue propios: los heredan de su macro.
 | `id` | INTEGER PK autoincremental | |
 | `url` | TEXT UNIQUE | URL del repositorio remoto |
 | `path` | TEXT | Carpeta local donde está clonado el repositorio. Admite null si aún no se ha clonado |
-| `project_id` | INTEGER FK → `projects.id` | Proyecto al que pertenece. Obligatorio (impuesto con triggers, porque se añadió con `ALTER TABLE`) |
+| `project_id` | INTEGER FK → `projects.id` | Proyecto principal. Obligatorio (impuesto con triggers, porque se añadió con `ALTER TABLE`) |
 | `github_account_id` | INTEGER FK → `github_accounts.id` | Cuenta de GitHub con la que se sincroniza. Null: regla de organización o cuenta por defecto. Al borrar la cuenta pasa a null |
+| `role` | TEXT | Qué es el repositorio en un workspace: `frontend`, `api`, `docs`, `architecture`, `ui-lib`, `tests` u `other` (validado en `db/repos.rs`). Null: sin indicar |
+| `description` | TEXT | Qué buscar en el repositorio, escrito por el usuario (no se traduce). Null: sin indicar |
 
 Las rutas en disco local van **siempre** asociadas al repositorio, nunca a `projects`, `epics`, `macros` ni `tasks`.
 
-Un repositorio pertenece a **un único proyecto**: se crea desde ese proyecto y no se comparte. Las épicas y macros solo pueden usar repositorios de su proyecto. La migración `003_repos_belong_to_project.sql` añade `project_id` y elimina la antigua tabla de cruce `project_repos`.
+Un repositorio tiene un **proyecto principal** (`project_id`): el proyecto desde el que se crea y al que van las macros importadas de sus ramas e issues de GitHub. Otros proyectos pueden **usarlo** (`project_repos`), de modo que un repositorio puede estar en el workspace de varios proyectos. Las épicas y macros solo pueden usar repositorios de su proyecto, sean propios o añadidos. Sincronizar un proyecto sincroniza también los repositorios que usa, siempre hacia su proyecto principal. Historia: la migración `003_repos_belong_to_project.sql` dejó cada repositorio en un único proyecto; `008_workspace.sql` añade `role`, `description` y la nueva `project_repos`.
+
+### `project_repos`
+
+Proyectos que usan un repositorio además de su proyecto principal (el **workspace** del proyecto: sus repositorios propios y los añadidos). Migración `008_workspace.sql`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | INTEGER PK autoincremental | |
+| `project_id` | INTEGER FK → `projects.id` | Proyecto que usa el repositorio. Al borrarlo se borra la fila |
+| `repo_id` | INTEGER FK → `repos.id` | Repositorio usado. Al borrarlo se borra la fila |
+
+- `UNIQUE (project_id, repo_id)`. Un trigger impide añadir un repositorio a su proyecto principal.
+- No se puede quitar un repositorio de un proyecto si alguna macro de ese proyecto lo usa (`repo_in_use`), ni de su proyecto principal (`repo_primary_project`).
+- Los proyectos no se borran desde la app; como mucho terminan (todos sus elementos en *Done*). Qué hacer con ellos se decidirá más adelante.
+
+#### Lanzar Claude con el workspace
+
+La opción *claude* del menú de la terminal (ver `spec/views.md`) pide a Avalon la línea de arranque (`claude_launch_command`, `claude_launch.rs`). Avalon escribe en `workspaces/<proyecto>-<repositorio>/`, junto al ejecutable:
+
+- `WORKSPACE.md`: mapa del workspace, en castellano. Las reglas (solo el repositorio actual se edita; los demás son de consulta, también con comandos; los cambios en otros repositorios se piden) y, por cada repositorio, su ruta, rol, descripción y carpetas de Faro. Los que no tienen carpeta local se marcan como no clonados.
+- `settings.json`: `permissions.additionalDirectories` con las carpetas de los demás repositorios y la del mapa, y `permissions.deny` con un `Edit(//c/…/**)` por cada otro repositorio. Si el servidor MCP escucha, `permissions.allow` con sus herramientas de solo lectura.
+- `mcp.json`: el servidor MCP de Avalon (`type: http`, su URL y `Authorization: Bearer <token>`). Si el servidor no arrancó, no se escribe (y se borra el de un lanzamiento anterior).
+
+La línea es `claude --settings '<settings.json>' [--mcp-config '<mcp.json>'] --append-system-prompt '<aviso que apunta a WORKSPACE.md>'`, en una sola línea y con comillas simples de PowerShell. Errores: `claude_repo_not_in_project` (el repositorio no es del proyecto) y `claude_repo_no_path` (sin carpeta local). Limitación: los comandos de shell de Claude no se bloquean en los otros repositorios; solo lo impide la regla del mapa.
+
+#### Servidor MCP de Avalon
+
+Con él, el Claude Code lanzado desde una terminal planifica trabajo en los otros repositorios sin tocarlos: crea macros en *Triage* con el borrador de sus specs en las notas. Una persona las revisa y decide cuándo y dónde hacer el cambio con *Create change from specs*. Código en `src-tauri/src/mcp/`.
+
+- **Transporte**: HTTP en `127.0.0.1`, puerto libre elegido al arrancar Avalon, endpoint `POST /mcp` con JSON-RPC y una respuesta JSON por petición (sin SSE ni sesiones). Solo `std`, sin crates nuevos.
+- **Seguridad**: cada lanzamiento lleva un token (el mismo para un proyecto y repositorio mientras Avalon sigue abierto) que fija su ámbito. Sin token válido, 401; con una cabecera `Origin` que no sea local, 403.
+- **Herramientas** (solo dentro del proyecto del token):
+
+| Herramienta | Qué hace | Permiso |
+|---|---|---|
+| `list_workspace` | Repositorios del proyecto: id, nombre, URL, rol, descripción, ruta, si está clonado y cuál es el actual | Sin preguntar |
+| `list_epics` | Épicas del proyecto con su estado | Sin preguntar |
+| `get_macro_notes` | Notas de una macro del proyecto | Sin preguntar |
+| `create_epic` | Épica en *Triage* bajo el proyecto, con notas opcionales | Pregunta |
+| `create_macro` | Macro en *Triage* de un repositorio del workspace, bajo el proyecto o una de sus épicas, con las notas | Pregunta |
+| `update_macro_notes` | Reemplaza o amplía (`mode: append`) las notas de una macro, solo si sigue en *Triage* | Pregunta |
+
+Tras crear o cambiar elementos, el backend emite `items-changed` y las vistas recargan.
 
 ### `github_accounts`
 

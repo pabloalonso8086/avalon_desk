@@ -66,6 +66,8 @@ export type TodoNode = {
   /** Slug of the item (e.g. the Faro change of a macro). */
   slug: string;
   status_name: string;
+  /** Deadline in Unix seconds (local midnight). Null without deadline. */
+  deadline: number | null;
   /** Repo of the item. Epics have none; tasks use their macro's. */
   repo_id: number | null;
   /** Local folder of that repo. Null without repo or without path. */
@@ -107,6 +109,7 @@ function taskNode(task: TaskNode, macro: MacroNode, repoNames: RepoNames): TodoN
     name: task.name,
     slug: task.slug,
     status_name: task.status_name,
+    deadline: task.deadline,
     repo_id: macro.repo_id,
     repo_path: macro.repo_path,
     repo_name: nameOf(repoNames, macro.repo_id),
@@ -123,6 +126,7 @@ function macroNode(macro: MacroNode, repoNames: RepoNames): TodoNode {
     name: macro.name,
     slug: macro.slug,
     status_name: macro.status_name,
+    deadline: macro.deadline,
     repo_id: macro.repo_id,
     repo_path: macro.repo_path,
     repo_name: nameOf(repoNames, macro.repo_id),
@@ -145,6 +149,7 @@ function epicNode(epic: EpicNode, repoNames: RepoNames): TodoNode {
     name: epic.name,
     slug: epic.slug,
     status_name: epic.status_name,
+    deadline: epic.deadline,
     repo_id: null,
     repo_path: null,
     repo_name: null,
@@ -282,4 +287,13 @@ export async function onMacrosMerged(handler: (merged: MacrosMerged) => void): P
 export async function onMacroLinked(handler: () => void): Promise<UnlistenFn> {
   if (!isTauri()) return () => {};
   return listen(MACRO_LINKED, () => handler());
+}
+
+/** Backend event: the Avalon MCP (Claude Code) created or changed items. */
+export const ITEMS_CHANGED = "items-changed";
+
+/** Listens to the items created or changed from the Avalon MCP. */
+export async function onItemsChanged(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {};
+  return listen(ITEMS_CHANGED, () => handler());
 }
