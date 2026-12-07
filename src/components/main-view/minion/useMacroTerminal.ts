@@ -29,7 +29,7 @@ export function useMacroTerminal(projectId: number, macroId: number, repoId: num
     async (line: string) => {
       if (repoId === null) return;
       show(projectId, repoId);
-      await send(repoId, line, macroId);
+      await send(repoId, line, { macroId });
     },
     [projectId, macroId, repoId, send, show],
   );

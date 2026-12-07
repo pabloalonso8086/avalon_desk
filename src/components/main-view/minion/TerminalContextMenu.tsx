@@ -5,6 +5,7 @@ import { useTerminals } from "~/components/terminals/TerminalsProvider";
 import { useTranslation } from "~/i18n";
 import { claudeLaunchCommand } from "~/lib/api/terminal";
 import { claudeCommands } from "~/lib/claude";
+import type { ClaudeCommand } from "~/lib/claude";
 import { TerminalClaudeItem } from "./TerminalClaudeItem";
 import { TerminalCommandItem } from "./TerminalCommandItem";
 import { TerminalCopyItem } from "./TerminalCopyItem";
@@ -57,16 +58,22 @@ export function TerminalContextMenu({
     return t("errorLaunch");
   }
 
-  function command(line: string) {
-    send(repoId, line).catch((error: unknown) => console.error("Could not send the command", error));
+  function command({ line, working }: ClaudeCommand) {
+    send(repoId, line, { working }).catch((error: unknown) => console.error("Could not send the command", error));
   }
 
   return (
     <ContextMenu at={at} label={t("label")} onClose={onClose}>
       <TerminalClaudeItem disabled={claudeRunning} onSelect={() => void launch()} onClose={onClose} />
       <ContextMenuSeparator />
-      {claudeCommands.map((line) => (
-        <TerminalCommandItem key={line} command={line} disabled={!claudeReady} onSelect={command} onClose={onClose} />
+      {claudeCommands.map((item) => (
+        <TerminalCommandItem
+          key={item.line}
+          command={item.line}
+          disabled={!claudeReady}
+          onSelect={() => command(item)}
+          onClose={onClose}
+        />
       ))}
       <ContextMenuSeparator />
       <TerminalCopyItem selection={selection} onClose={onClose} />

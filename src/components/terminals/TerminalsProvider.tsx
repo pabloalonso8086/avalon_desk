@@ -60,12 +60,16 @@ type TerminalsContextValue = {
   opened: (repoId: number, sessionId: number, macroId: number) => void;
   /**
    * Types a line in the terminal of a repository and presses Enter (e.g. a Faro command
-   * for Claude Code). Claude is then taken as working. False if its shell is not open.
+   * for Claude Code). False if its shell is not open.
    * With `macroId`, the terminal is linked to that macro first: the branch and issue that
    * Claude creates are linked to it (spec/data-model.md, "Vincular rama e issue").
+   * With `working` (default true), a running Claude is then taken as working; false for
+   * lines that fire no hook to end that state (built-in slash commands, `~/lib/claude`).
    */
-  send: (repoId: number, line: string, macroId?: number) => Promise<boolean>;
+  send: (repoId: number, line: string, options?: SendOptions) => Promise<boolean>;
 };
+
+type SendOptions = { macroId?: number; working?: boolean };
 
 const TerminalsContext = createContext<TerminalsContextValue | null>(null);
 
@@ -126,7 +130,7 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
     linkTerminal(sessionId, macroId).catch((reason: unknown) => console.error("Could not link the terminal", reason));
   }, []);
 
-  const send = useCallback(async (repoId: number, line: string, macroId?: number) => {
+  const send = useCallback(async (repoId: number, line: string, { macroId, working = true }: SendOptions = {}) => {
     const sessionId = sessions.current.get(repoId);
     if (sessionId === undefined) return false;
     if (macroId !== undefined) {
@@ -137,7 +141,7 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
     await writeTerminal(sessionId, line);
     await new Promise((resolve) => window.setTimeout(resolve, SUBMIT_DELAY_MS));
     await writeTerminal(sessionId, "\r");
-    setAgents((current) => (repoId in current ? { ...current, [repoId]: "working" } : current));
+    if (working) setAgents((current) => (repoId in current ? { ...current, [repoId]: "working" } : current));
     return true;
   }, []);
 

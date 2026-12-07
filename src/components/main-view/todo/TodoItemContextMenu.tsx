@@ -39,7 +39,7 @@ export function TodoItemContextMenu({
     const path = await notePath({ kind: "macro", id: item.id });
     show(session.projectId, session.repoId);
     void navigate({ to: "/projects/$projectId", params: { projectId: String(session.projectId) } });
-    await send(session.repoId, faroCommands.change(item.slug, path), item.id);
+    await send(session.repoId, faroCommands.change(item.slug, path), { macroId: item.id });
   }
 
   return (
