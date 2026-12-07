@@ -10,7 +10,8 @@ export type MacroTerminalBlock = "noRepo" | "noTerminal" | "otherMacro" | "noCla
 
 /**
  * Terminal of the repo of a macro, to send commands to Claude Code: only while Claude waits
- * for orders (`idle` or `done`) and, unless `anyMacro`, only the one this macro opened.
+ * for orders (`idle` or `done`) and, unless `anyMacro`, only the one this macro opened (or
+ * one opened from the project, with no macro).
  * `send` types the line, presses Enter and shows the terminal in the project.
  */
 export function useMacroTerminal(projectId: number, macroId: number, repoId: number | null, anyMacro = false) {
@@ -21,7 +22,7 @@ export function useMacroTerminal(projectId: number, macroId: number, repoId: num
   let block: MacroTerminalBlock | null = null;
   if (repoId === null) block = "noRepo";
   else if (!session) block = "noTerminal";
-  else if (!anyMacro && session.macroId !== macroId) block = "otherMacro";
+  else if (!anyMacro && session.macroId !== null && session.macroId !== macroId) block = "otherMacro";
   else if (!agent) block = "noClaude";
   else if (agent !== "idle" && agent !== "done") block = "busy";
 

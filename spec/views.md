@@ -86,6 +86,10 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
    - **Menú contextual propio:** en el sidebar nunca sale el menú nativo del botón derecho. Cada entrada que lo necesite abre el suyo (`ContextMenu`), con el botón derecho o la tecla de menú contextual; se cierra con Escape, con un clic fuera, al hacer scroll o al cambiar el tamaño de la ventana.
      - Cada opción puede llevar un icono (Lucide) a la izquierda del texto.
      - Proyecto: **Refresh** (*Actualizar desde remoto*, icono `refresh-cw`) sincroniza el proyecto desde GitHub y actualiza el clon local de cada repo (fetch y avance rápido de la rama activa; ver data-model.md). Deshabilitado si no tiene repos o mientras sincroniza.
+       Debajo, tras una línea separadora, una opción por cada repositorio del proyecto: *Abrir terminal en {repo}* (nombre del repo sin traducir), con el icono `terminal` de Codicons delante. Abre una terminal en la carpeta del repo, sin macro (ver *Bloqueo de repositorio* en data-model.md), y muestra la vista del proyecto. El color del icono dice si se puede:
+       - **Verde** (`success`): activa, se puede abrir.
+       - **Gris** (`text-muted`): deshabilitada, el repo ya tiene una terminal abierta.
+       - **Rojo** (`danger`): deshabilitada, el repo no tiene carpeta local.
    - Al terminar una sincronización con GitHub, la vista del proyecto recarga sus ítems.
    - El backend guarda el resultado de la última sincronización de cada proyecto; al arrancar, el frontend se lo pide, porque la sincronización de arranque puede acabar antes de que la vista escuche sus eventos.
    - Al añadir o quitar repositorios de un proyecto, el listado se recarga.
@@ -309,3 +313,6 @@ Dos paneles apilados en vertical, separados por una barra que se arrastra para c
   3. **Copiar** (icono `copy`): copia el texto seleccionado al abrir el menú; deshabilitada sin selección. **Pegar** (icono `clipboard-paste`): pega el portapapeles como si se escribiera.
   Al cerrarse el menú, el foco vuelve a la terminal.
 - **Barra superior** (`TerminalHeader`), a todo el ancho del panel, de la terminal mostrada: el icono `terminal` (codicons), el icono `github-alt` y el nombre del repositorio (el mismo que en el sidebar), y el icono `git-branch` con la rama activa en su carpeta ("HEAD separado" si está separado; nada fuera de un repositorio git). La rama se relee cada pocos segundos y al volver el foco, como en el sidebar. Texto pequeño y atenuado; los nombres que no caben se cortan con "…". Sin margin ni padding.
+  - Al final de la barra, a la derecha, dos botones (codicons):
+    - **Maximizar** (`screen-full`): oculta la columna ToDo y da a la terminal el alto máximo que le daría el separador arrastrándolo a mano (todo el alto de la columna, hasta el máximo del separador). Maximizada, el icono pasa a `screen-normal` y al pulsarlo vuelven el ToDo y el alto que tenía. No se guarda; si el panel se cierra, se restaura sola.
+    - **Cerrar** (`close`): pide confirmación en un popup modal (`TerminalCloseConfirm`). Si se confirma, se termina la sesión de la terminal (su shell y lo que corre en ella, también Claude Code) y se libera el bloqueo del repositorio. Cancelar o Escape no cambian nada.

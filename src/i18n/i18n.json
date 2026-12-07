@@ -119,6 +119,30 @@
       }
     }
   },
+  "projectRepoTerminalItem": {
+    "languages": {
+      "en": {
+        "open": "Open terminal in {repo}"
+      },
+      "es": {
+        "open": "Abrir terminal en {repo}"
+      }
+    }
+  },
+  "projectRepoTerminalIcon": {
+    "languages": {
+      "en": {
+        "ready": "A terminal can be opened",
+        "open": "The repository already has an open terminal",
+        "noPath": "The repository has no local folder"
+      },
+      "es": {
+        "ready": "Se puede abrir una terminal",
+        "open": "El repositorio ya tiene una terminal abierta",
+        "noPath": "El repositorio no tiene carpeta local"
+      }
+    }
+  },
   "todoItemContextMenu": {
     "languages": {
       "en": {
@@ -221,6 +245,7 @@
         "hint": "Open a terminal in the repository folder of the selected macro",
         "alreadyOpen": "This macro already has an open terminal",
         "lockedBy": "The repository is locked by the terminal of the macro \"{macro}\"",
+        "lockedByProject": "The repository already has a terminal, opened from the project menu",
         "noItem": "Select a macro to open a terminal",
         "noEpic": "Epics do not open terminals: they group macros of several repositories. Select a macro",
         "noTask": "Tasks do not open terminals: select their macro",
@@ -231,6 +256,7 @@
         "hint": "Abrir una terminal en la carpeta del repositorio de la macro seleccionada",
         "alreadyOpen": "Esta macro ya tiene una terminal abierta",
         "lockedBy": "El repositorio está bloqueado por la terminal de la macro \"{macro}\"",
+        "lockedByProject": "El repositorio ya tiene una terminal, abierta desde el menú del proyecto",
         "noItem": "Selecciona una macro para abrir una terminal",
         "noEpic": "Las épicas no abren terminales: agrupan macros de varios repositorios. Selecciona una macro",
         "noTask": "Las tareas no abren terminales: selecciona su macro",
@@ -1126,6 +1152,44 @@
       },
       "es": {
         "label": "Terminal"
+      }
+    }
+  },
+  "terminalHeaderMaximize": {
+    "languages": {
+      "en": {
+        "maximize": "Maximize the terminal",
+        "restore": "Restore the terminal"
+      },
+      "es": {
+        "maximize": "Maximizar la terminal",
+        "restore": "Restaurar la terminal"
+      }
+    }
+  },
+  "terminalHeaderClose": {
+    "languages": {
+      "en": {
+        "label": "Close the terminal"
+      },
+      "es": {
+        "label": "Cerrar la terminal"
+      }
+    }
+  },
+  "terminalCloseConfirm": {
+    "languages": {
+      "en": {
+        "title": "Close the terminal",
+        "message": "The terminal of {repo} and everything running in it (Claude Code included) will be ended. Close it?",
+        "confirm": "Close",
+        "cancel": "Cancel"
+      },
+      "es": {
+        "title": "Cerrar la terminal",
+        "message": "Se terminará la terminal de {repo} y todo lo que se ejecuta en ella (también Claude Code). ¿Cerrarla?",
+        "confirm": "Cerrar",
+        "cancel": "Cancelar"
       }
     }
   },

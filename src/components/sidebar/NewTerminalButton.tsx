@@ -34,7 +34,8 @@ export function NewTerminalButton() {
   else if (repoId === null) hint = t("noRepo");
   else if (!cwd) hint = t("noPath");
   else if (holder && holder.macroId === item.id) hint = t("alreadyOpen");
-  else if (holder) hint = t("lockedBy").replace("{macro}", holder.macroName);
+  else if (holder?.macroName != null) hint = t("lockedBy").replace("{macro}", holder.macroName);
+  else if (holder) hint = t("lockedByProject");
   const enabled = Boolean(location && item?.type === "macro" && repoId !== null && cwd && !holder);
 
   async function openTerminal() {

@@ -23,6 +23,7 @@ const EXPLORER_WIDTH = { default: 280, min: 180, max: 600 };
  * View of one project, in three columns with draggable separators:
  * ToDo (left), minion (center) and file explorer (right). The side columns are shown
  * or hidden from the title bar; hiding them keeps their state (they are not unmounted).
+ * Maximizing the terminal of the minion also hides the ToDo column, until it is restored.
  * The whole view is hidden (not unmounted) while another project or view is active.
  * The selected ToDo item is the current location: the file explorer shows its repo, the
  * title bar shows its path and new items are added to it. While active, the view
@@ -33,6 +34,9 @@ export function MainView({ projectId, active }: { projectId: number; active: boo
   const { todoVisible, explorerVisible } = useMainViewPanels();
   const [todoWidth, setTodoWidth] = useState(TODO_WIDTH.default);
   const [explorerWidth, setExplorerWidth] = useState(EXPLORER_WIDTH.default);
+  // Terminal maximized from its bar: the ToDo column is hidden meanwhile (not saved).
+  const [terminalMaximized, setTerminalMaximized] = useState(false);
+  const showTodo = todoVisible && !terminalMaximized;
   const { state, reload } = useProjectTree(projectId, active);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [editor, setEditor] = useState<ItemEditorTarget | null>(null);
@@ -117,7 +121,7 @@ export function MainView({ projectId, active }: { projectId: number; active: boo
 
   return (
     <div className="main-view" hidden={!active}>
-      <section className="main-view__todo" style={{ width: todoWidth }} hidden={!todoVisible}>
+      <section className="main-view__todo" style={{ width: todoWidth }} hidden={!showTodo}>
         <ToDo
           state={state}
           selected={selected}
@@ -128,7 +132,7 @@ export function MainView({ projectId, active }: { projectId: number; active: boo
           error={todoError}
         />
       </section>
-      {todoVisible && (
+      {showTodo && (
         <ResizeHandle
           label={t("resizeColumns")}
           size={todoWidth}
@@ -140,7 +144,12 @@ export function MainView({ projectId, active }: { projectId: number; active: boo
         />
       )}
       <section className="main-view__minion">
-        <Minion projectId={projectId} item={selected} />
+        <Minion
+          projectId={projectId}
+          item={selected}
+          maximized={terminalMaximized}
+          onMaximizedChange={setTerminalMaximized}
+        />
       </section>
       {explorerVisible && (
         <ResizeHandle

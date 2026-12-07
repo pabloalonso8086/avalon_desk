@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ResizeHandle } from "~/components/layout/ResizeHandle";
 import { useTerminals } from "~/components/terminals/TerminalsProvider";
 import { useTranslation } from "~/i18n";
@@ -22,17 +22,34 @@ const ITEM_TABS: readonly MinionTabId[] = ["notes"];
  *   for macros "Specs", its Faro specs read from GitHub. The chosen tab is kept when the
  *   macro changes. Nothing when the project itself is selected.
  * - Bottom: the terminal shown for this project, below a draggable separator, with a top
- *   bar (`TerminalHeader`: repository and branch).
+ *   bar (`TerminalHeader`: repository and branch, maximize and close).
+ * Maximizing the terminal (`maximized`, kept by `MainView`, which hides the ToDo column)
+ * gives it the most height the separator would give it by hand: all the height of the
+ * column, up to `TERMINAL_HEIGHT.max`. Restoring it brings back the height it had. It is
+ * restored by itself when the panel closes.
  * Terminals are opened and listed from the sidebar (one per repository). This view holds
  * the ones of its project: they stay alive (hidden) while another one is shown, until
  * their shell ends. Selecting a macro whose repository has a terminal shows it (only macros
  * open terminals; epics have no repository).
  */
-export function Minion({ projectId, item }: { projectId: number; item: TodoNode | null }) {
+export function Minion({
+  projectId,
+  item,
+  maximized,
+  onMaximizedChange,
+}: {
+  projectId: number;
+  item: TodoNode | null;
+  maximized: boolean;
+  onMaximizedChange: (maximized: boolean) => void;
+}) {
   const t = useTranslation("minion");
   const { terminals, shown, show, remove, setAgent, userInput, opened } = useTerminals();
   const [terminalHeight, setTerminalHeight] = useState(TERMINAL_HEIGHT.default);
   const [tab, setTab] = useState<MinionTabId>("notes");
+  const topRef = useRef<HTMLDivElement>(null);
+  // Height before maximizing, brought back when restoring.
+  const heightBeforeMaximize = useRef(TERMINAL_HEIGHT.default);
 
   const own = terminals.filter((session) => session.projectId === projectId);
   const shownRepo = shown[projectId] ?? null;
@@ -48,9 +65,34 @@ export function Minion({ projectId, item }: { projectId: number; item: TodoNode 
     if (itemRepo !== null && itemHasTerminal) show(projectId, itemRepo);
   }, [itemRepo, itemHasTerminal, projectId, show]);
 
+  function toggleMaximize() {
+    if (maximized) {
+      setTerminalHeight(heightBeforeMaximize.current);
+      onMaximizedChange(false);
+      return;
+    }
+    heightBeforeMaximize.current = terminalHeight;
+    onMaximizedChange(true);
+  }
+
+  // Maximized: once the ToDo column is hidden, the top part gives up all its height (the
+  // separator stops there too).
+  useEffect(() => {
+    if (!maximized) return;
+    const top = topRef.current?.offsetHeight ?? 0;
+    setTerminalHeight((height) => Math.min(TERMINAL_HEIGHT.max, height + top));
+  }, [maximized]);
+
+  // Without a terminal on screen there is nothing maximized.
+  useEffect(() => {
+    if (panelOpen || !maximized) return;
+    setTerminalHeight(heightBeforeMaximize.current);
+    onMaximizedChange(false);
+  }, [panelOpen, maximized, onMaximizedChange]);
+
   return (
     <div className="minion">
-      <div className="minion__top">
+      <div className="minion__top" ref={topRef}>
         {item && (
           <>
             <MinionTabs tabs={macro ? MACRO_TABS : ITEM_TABS} active={shownTab} onChange={setTab} />
@@ -76,7 +118,14 @@ export function Minion({ projectId, item }: { projectId: number; item: TodoNode 
         />
       )}
       <div className="minion__terminals" style={{ height: terminalHeight }} hidden={!panelOpen}>
-        {shownSession && <TerminalHeader session={shownSession} />}
+        {shownSession && (
+          <TerminalHeader
+            session={shownSession}
+            maximized={maximized}
+            onToggleMaximize={toggleMaximize}
+            onClose={() => remove(shownSession.repoId)}
+          />
+        )}
         <div className="minion__terminal-views">
           {own.map((session) => (
             <TerminalView

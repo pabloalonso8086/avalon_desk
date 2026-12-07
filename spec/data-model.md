@@ -368,6 +368,8 @@ Faro es el harness SDD (plugin de Claude Code) con el que se trabajan los cambio
 
 Para no mezclar cambios, **un repositorio solo puede tener una terminal**, y esa terminal es de la macro desde la que se abrió.
 
+- También se puede abrir desde el menú contextual del proyecto (una opción por repositorio). Esa terminal no es de ninguna macro: bloquea el repositorio igual (ninguna macro puede abrir otra), pero cualquier macro puede mandarle comandos, y Avalon no vincula a ninguna macro las ramas ni issues que se creen en ella.
+
 - Mientras la terminal está abierta, el repositorio queda bloqueado para esa macro. Otra macro del mismo repositorio no puede abrir terminal (el tooltip dice qué macro lo tiene) ni hace `git checkout` al seleccionarla.
 - El bloqueo se libera al cerrar la terminal (al terminar su shell).
 - Más adelante se podrán usar *worktrees* para trabajar en paralelo en el mismo repositorio.

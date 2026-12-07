@@ -12,17 +12,17 @@ import { notifyItemsChanged } from "~/lib/events";
 const SUBMIT_DELAY_MS = 150;
 
 /**
- * One running terminal. There is at most one per repository (`repoId`), opened from a
- * macro that locks the repository until the shell ends (spec/data-model.md, "Bloqueo de
- * repositorio").
+ * One running terminal. There is at most one per repository (`repoId`), which it locks
+ * until the shell ends (spec/data-model.md, "Bloqueo de repositorio"). It is opened from a
+ * macro, which then holds the lock, or from the context menu of a project, with no macro.
  */
 export type TerminalSession = {
   /** Repository the terminal belongs to. */
   repoId: number;
-  /** Macro that opened the terminal and holds the lock of its repository. */
-  macroId: number;
-  /** Name of that macro (user data), shown next to the terminal name. */
-  macroName: string;
+  /** Macro that opened the terminal and holds the lock of its repository. `null`: opened from the project. */
+  macroId: number | null;
+  /** Name of that macro (user data), shown next to the terminal name. `null` without macro. */
+  macroName: string | null;
   /** Local folder of the repository, where the shell runs. */
   cwd: string;
   /** Shown in the sidebar: the last part of the repo URL, without `.git`. */
@@ -55,9 +55,9 @@ type TerminalsContextValue = {
   userInput: (repoId: number) => void;
   /**
    * The shell of the terminal of a repository is open, with this backend session id. It
-   * is linked to the macro that opened it.
+   * is linked to the macro that opened it, if any.
    */
-  opened: (repoId: number, sessionId: number, macroId: number) => void;
+  opened: (repoId: number, sessionId: number, macroId: number | null) => void;
   /**
    * Types a line in the terminal of a repository and presses Enter (e.g. a Faro command
    * for Claude Code). False if its shell is not open.
@@ -125,8 +125,9 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
     setAgents((current) => (current[repoId] === "waiting" ? { ...current, [repoId]: "working" } : current));
   }, []);
 
-  const opened = useCallback((repoId: number, sessionId: number, macroId: number) => {
+  const opened = useCallback((repoId: number, sessionId: number, macroId: number | null) => {
     sessions.current.set(repoId, sessionId);
+    if (macroId === null) return;
     linkTerminal(sessionId, macroId).catch((reason: unknown) => console.error("Could not link the terminal", reason));
   }, []);
 

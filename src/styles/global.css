@@ -331,6 +331,19 @@
     color: var(--theme-color-claude);
   }
 
+  /* Terminal icon of a repo in the project context menu: can open, already open, no folder. */
+  .project-repo-terminal-icon--ready {
+    color: var(--theme-color-success);
+  }
+
+  .project-repo-terminal-icon--open {
+    color: var(--theme-color-text-muted);
+  }
+
+  .project-repo-terminal-icon--noPath {
+    color: var(--theme-color-danger);
+  }
+
   .context-menu-separator {
     @apply mx-0 my-1 h-px p-0;
     background-color: var(--theme-color-context-menu-border);
@@ -708,6 +721,22 @@
 
   .terminal-header__text {
     @apply truncate;
+  }
+
+  /* Maximize and close, at the right end of the bar. */
+  .terminal-header__actions {
+    @apply ml-auto flex shrink-0 items-center gap-2;
+  }
+
+  .terminal-header__button {
+    @apply m-0 flex cursor-pointer items-center border-0 bg-transparent p-0;
+    color: inherit;
+  }
+
+  .terminal-header__button:hover,
+  .terminal-header__button:focus-visible {
+    @apply outline-none;
+    color: var(--theme-color-text);
   }
 
   .minion__terminals[hidden],
