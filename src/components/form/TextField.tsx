@@ -8,6 +8,7 @@ export function TextField({
   hint,
   placeholder,
   autoFocus,
+  disabled,
 }: {
   label: string;
   value: string;
@@ -15,6 +16,7 @@ export function TextField({
   hint?: string;
   placeholder?: string;
   autoFocus?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <FormField label={label} hint={hint}>
@@ -24,6 +26,7 @@ export function TextField({
         value={value}
         placeholder={placeholder}
         autoFocus={autoFocus}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
       />
     </FormField>

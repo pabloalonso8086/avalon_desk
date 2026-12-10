@@ -88,6 +88,13 @@ pub fn list_statuses(db: State<'_, Database>) -> Result<Vec<Status>, String> {
     statuses::list(&conn).map_err(to_message)
 }
 
+/// Changes the description of a status, the only field editable from Settings > Statuses.
+#[tauri::command]
+pub fn update_status_description(db: State<'_, Database>, id: i64, description: String) -> Result<Status, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    statuses::update_description(&conn, id, &description).map_err(to_message)
+}
+
 /// Repos of a project.
 #[tauri::command]
 pub fn list_repos(db: State<'_, Database>, project_id: i64) -> Result<Vec<Repo>, String> {

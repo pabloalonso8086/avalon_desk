@@ -58,7 +58,7 @@ export function CalendarItemCard({
         onKeyDown={key}
         onContextMenu={openMenu}
       >
-        <TodoItemType type={item.type} />
+        <TodoItemType type={item.type} status={item.status_name} />
         <span className="calendar-card__name">{item.name}</span>
       </div>
       {menuAt && <TodoItemContextMenu item={item} at={menuAt} onClose={closeMenu} />}

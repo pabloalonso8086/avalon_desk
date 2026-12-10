@@ -1,4 +1,5 @@
 import { useMatchRoute, useNavigate } from "@tanstack/react-router";
+import IconUserRoundCheck from "~icons/lucide/user-round-check";
 import { useTranslation } from "~/i18n";
 import { MenuItem } from "./MenuItem";
 
@@ -8,5 +9,12 @@ export function PersonalMenuItem() {
   const navigate = useNavigate();
   const matchRoute = useMatchRoute();
   const active = Boolean(matchRoute({ to: "/personal" }));
-  return <MenuItem label={t("label")} active={active} onClick={() => void navigate({ to: "/personal" })} />;
+  return (
+    <MenuItem
+      label={t("label")}
+      icon={<IconUserRoundCheck className="menu-item__icon" aria-hidden="true" />}
+      active={active}
+      onClick={() => void navigate({ to: "/personal" })}
+    />
+  );
 }

@@ -1,19 +1,22 @@
 import IconTerminal from "~icons/codicon/terminal";
 import { useTranslation } from "~/i18n";
 
-/** Whether a terminal can be opened in a repo: yes, it already has one, or it has no folder. */
-export type RepoTerminalStatus = "ready" | "open" | "noPath";
+/**
+ * Whether a terminal can be opened in a repo: yes, it already has one, it has no local
+ * folder, or there is no repo at all (a macro without repo).
+ */
+export type RepoTerminalStatus = "ready" | "open" | "noPath" | "noRepo";
 
 /**
- * Codicon `terminal` (the one of the terminal panel) at the start of a repo option of the
- * project context menu, colored by `status`: green if a terminal can be opened, gray if
- * the repo already has one, red if it has no local folder.
+ * Codicon `terminal` (the one of the terminal panel) at the start of a context menu option
+ * that opens a terminal, colored by `status`: green if a terminal can be opened, gray if
+ * the repo already has one, red if it has no local folder or there is no repo.
  */
-export function ProjectRepoTerminalIcon({ status }: { status: RepoTerminalStatus }) {
-  const t = useTranslation("projectRepoTerminalIcon");
+export function RepoTerminalIcon({ status }: { status: RepoTerminalStatus }) {
+  const t = useTranslation("repoTerminalIcon");
   return (
     <IconTerminal
-      className={`context-menu-item__icon project-repo-terminal-icon--${status}`}
+      className={`context-menu-item__icon repo-terminal-icon--${status}`}
       role="img"
       aria-label={t(status)}
     />

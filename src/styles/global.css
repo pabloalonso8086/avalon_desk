@@ -256,6 +256,15 @@
     @apply m-0 truncate p-0;
   }
 
+  /* Icon + label, when the entry has an icon. */
+  .menu-item__row {
+    @apply m-0 flex min-w-0 items-center gap-2 p-0;
+  }
+
+  .menu-item__icon {
+    @apply h-4 w-4 shrink-0;
+  }
+
   /* Second line of a sidebar project. Keeps its height even without icons. */
   .project-menu-item__info {
     @apply m-0 flex min-h-4 items-center justify-start p-0;
@@ -332,15 +341,16 @@
   }
 
   /* Terminal icon of a repo in the project context menu: can open, already open, no folder. */
-  .project-repo-terminal-icon--ready {
+  .repo-terminal-icon--ready {
     color: var(--theme-color-success);
   }
 
-  .project-repo-terminal-icon--open {
+  .repo-terminal-icon--open {
     color: var(--theme-color-text-muted);
   }
 
-  .project-repo-terminal-icon--noPath {
+  .repo-terminal-icon--noPath,
+  .repo-terminal-icon--noRepo {
     color: var(--theme-color-danger);
   }
 
@@ -360,7 +370,7 @@
   }
 
   .project-menu__title {
-    @apply shrink-0 truncate px-5 pt-2 pb-1 uppercase tracking-wide;
+    @apply flex min-w-0 shrink-0 items-center gap-1.5 px-5 pt-2 pb-1 uppercase tracking-wide;
     color: var(--theme-color-text-muted);
     font-size: var(--theme-font-size-small);
     font-weight: var(--theme-font-weight-bold);
@@ -379,6 +389,14 @@
   /* Running terminals, below the projects: at most 40% of the sidebar, then it scrolls. */
   .terminal-menu {
     @apply m-0 flex max-h-[40%] shrink-0 flex-col p-0;
+  }
+
+  .project-menu__title-icon {
+    @apply h-4 w-4 shrink-0;
+  }
+
+  .project-menu__title-text {
+    @apply truncate;
   }
 
   .terminal-menu__header {
@@ -464,8 +482,9 @@
     font-size: var(--theme-font-size-small);
   }
 
+  /* Vertical padding asked for around the Settings entry. */
   .sidebar__footer {
-    @apply m-0 shrink-0 p-0;
+    @apply m-0 shrink-0 px-0 py-2;
     border-top: 1px solid var(--theme-color-sidebar-border);
   }
 
@@ -1093,6 +1112,19 @@
     color: var(--theme-color-item-task);
   }
 
+  /* Tasks not finished (TaskStatusIcon): pending gray, blocked red, paused orange. */
+  .todo-item__type--task-pending {
+    color: var(--theme-color-text-muted);
+  }
+
+  .todo-item__type--task-blocked {
+    color: var(--theme-color-danger);
+  }
+
+  .todo-item__type--task-paused {
+    color: var(--theme-color-item-paused);
+  }
+
   .todo-item__name {
     @apply min-w-0 flex-1 truncate;
   }
@@ -1439,6 +1471,11 @@
     @apply grid grid-cols-2 gap-4;
   }
 
+  /* Description of a status: the whole width of the form grid. */
+  .status-form__description {
+    @apply col-span-2 m-0 p-0;
+  }
+
   .form-field {
     @apply flex min-w-0 flex-col gap-1;
   }
@@ -1582,6 +1619,7 @@
 
   .project-repo-list__empty,
   .project-form__note,
+  .status-form__note,
   .catalog__empty {
     @apply m-0;
     color: var(--theme-color-text-muted);

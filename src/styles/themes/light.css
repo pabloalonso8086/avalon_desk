@@ -73,6 +73,7 @@
   --theme-color-item-epic: #0969da;
   --theme-color-item-macro: #bc4c00;
   --theme-color-item-task: #1a7f37;
+  --theme-color-item-paused: #e36209;
 
   /* Claude Code (the "claude" option of the terminal menu) */
   --theme-color-claude: #b54d2a;

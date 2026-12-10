@@ -129,17 +129,29 @@
       }
     }
   },
-  "projectRepoTerminalIcon": {
+  "repoTerminalIcon": {
     "languages": {
       "en": {
         "ready": "A terminal can be opened",
         "open": "The repository already has an open terminal",
-        "noPath": "The repository has no local folder"
+        "noPath": "The repository has no local folder",
+        "noRepo": "The macro has no repository"
       },
       "es": {
         "ready": "Se puede abrir una terminal",
         "open": "El repositorio ya tiene una terminal abierta",
-        "noPath": "El repositorio no tiene carpeta local"
+        "noPath": "El repositorio no tiene carpeta local",
+        "noRepo": "La macro no tiene repositorio"
+      }
+    }
+  },
+  "todoItemTerminalItem": {
+    "languages": {
+      "en": {
+        "open": "Open terminal"
+      },
+      "es": {
+        "open": "Abrir terminal"
       }
     }
   },
@@ -280,14 +292,72 @@
       "en": {
         "theme": "Theme",
         "projects": "Projects",
+        "statuses": "Statuses",
         "general": "General",
         "accounts": "Accounts"
       },
       "es": {
         "theme": "Tema",
         "projects": "Proyectos",
+        "statuses": "Estados",
         "general": "General",
         "accounts": "Cuentas"
+      }
+    }
+  },
+  "statusSettings": {
+    "languages": {
+      "en": {
+        "loadError": "Could not load the statuses:"
+      },
+      "es": {
+        "loadError": "No se pudieron cargar los estados:"
+      }
+    }
+  },
+  "statusForm": {
+    "languages": {
+      "en": {
+        "title": "Status",
+        "selectHint": "Choose a status in the catalog to edit its description.",
+        "name": "Name",
+        "position": "Order",
+        "priority": "Priority",
+        "description": "Description",
+        "update": "Update",
+        "saved": "Status saved.",
+        "errorGeneric": "Could not save the status:"
+      },
+      "es": {
+        "title": "Estado",
+        "selectHint": "Elige un estado en el catálogo para editar su descripción.",
+        "name": "Nombre",
+        "position": "Orden",
+        "priority": "Prioridad",
+        "description": "Descripción",
+        "update": "Actualizar",
+        "saved": "Estado guardado.",
+        "errorGeneric": "No se pudo guardar el estado:"
+      }
+    }
+  },
+  "statusCatalog": {
+    "languages": {
+      "en": {
+        "title": "Statuses",
+        "empty": "There are no statuses.",
+        "position": "Order",
+        "name": "Name",
+        "priority": "Priority",
+        "description": "Description"
+      },
+      "es": {
+        "title": "Estados",
+        "empty": "No hay estados.",
+        "position": "Orden",
+        "name": "Nombre",
+        "priority": "Prioridad",
+        "description": "Descripción"
       }
     }
   },

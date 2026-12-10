@@ -8,9 +8,11 @@ import type { TodoNode } from "~/lib/api/items";
 import { notePath } from "~/lib/api/notes";
 import { faroCommands, isSafeSlug } from "~/lib/faro";
 import { LighthouseIcon } from "./LighthouseIcon";
+import { TodoItemTerminalItem } from "./TodoItemTerminalItem";
 
 /**
- * Context menu of a ToDo item. For now only *Create change from specs*: types
+ * Context menu of a ToDo item. On macros, first *Open terminal* (`TodoItemTerminalItem`).
+ * Then *Create change from specs*: types
  * `/faro:cambio <slug>` in the terminal of the macro's repo, with the macro's notes file
  * as specs, and shows that terminal. Enabled only for macros whose repo has an open
  * terminal (opened by any macro) with Claude Code waiting for orders (`idle` or `done`).
@@ -44,6 +46,7 @@ export function TodoItemContextMenu({
 
   return (
     <ContextMenu at={at} label={t("label")} onClose={onClose}>
+      {item.type === "macro" && <TodoItemTerminalItem item={item} onClose={onClose} />}
       <ContextMenuItem
         label={t("createChange")}
         icon={<LighthouseIcon />}

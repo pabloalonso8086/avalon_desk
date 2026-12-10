@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import IconPickaxe from "~icons/lucide/pickaxe";
 import { useTranslation } from "~/i18n";
 import { listProjects } from "~/lib/api/projects";
 import type { ProjectMenuEntry } from "~/lib/api/projects";
@@ -30,7 +31,10 @@ export function ProjectMenu() {
 
   return (
     <div className="project-menu">
-      <div className="project-menu__title">{t("title")}</div>
+      <div className="project-menu__title">
+        <IconPickaxe className="project-menu__title-icon" aria-hidden="true" />
+        <span className="project-menu__title-text">{t("title")}</span>
+      </div>
       <ul className="project-menu__list">
         {projects.length === 0 ? (
           <li className="project-menu__empty">{t("empty")}</li>

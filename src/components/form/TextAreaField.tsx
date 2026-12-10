@@ -8,6 +8,7 @@ export function TextAreaField({
   hint,
   placeholder,
   rows = 3,
+  disabled,
 }: {
   label: string;
   value: string;
@@ -15,6 +16,7 @@ export function TextAreaField({
   hint?: string;
   placeholder?: string;
   rows?: number;
+  disabled?: boolean;
 }) {
   return (
     <FormField label={label} hint={hint}>
@@ -23,6 +25,7 @@ export function TextAreaField({
         value={value}
         placeholder={placeholder}
         rows={rows}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
       />
     </FormField>

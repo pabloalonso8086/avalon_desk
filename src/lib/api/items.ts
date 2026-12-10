@@ -62,6 +62,8 @@ export type TodoNode = {
   key: string;
   type: ItemType;
   id: number;
+  /** Project the item belongs to. */
+  project_id: number;
   name: string;
   /** Slug of the item (e.g. the Faro change of a macro). */
   slug: string;
@@ -101,11 +103,12 @@ export async function getProjectTree(projectId: number): Promise<ProjectTree> {
   return invoke<ProjectTree>("get_project_tree", { projectId });
 }
 
-function taskNode(task: TaskNode, macro: MacroNode, repoNames: RepoNames): TodoNode {
+function taskNode(task: TaskNode, macro: MacroNode, projectId: number, repoNames: RepoNames): TodoNode {
   return {
     key: `task_${task.id}`,
     type: "task",
     id: task.id,
+    project_id: projectId,
     name: task.name,
     slug: task.slug,
     status_name: task.status_name,
@@ -118,11 +121,12 @@ function taskNode(task: TaskNode, macro: MacroNode, repoNames: RepoNames): TodoN
   };
 }
 
-function macroNode(macro: MacroNode, repoNames: RepoNames): TodoNode {
+function macroNode(macro: MacroNode, projectId: number, repoNames: RepoNames): TodoNode {
   return {
     key: `macro_${macro.id}`,
     type: "macro",
     id: macro.id,
+    project_id: projectId,
     name: macro.name,
     slug: macro.slug,
     status_name: macro.status_name,
@@ -137,15 +141,16 @@ function macroNode(macro: MacroNode, repoNames: RepoNames): TodoNode {
       prAssignees: macro.pr_assignees,
       specPending: macro.spec_pending,
     },
-    children: macro.tasks.map((task) => taskNode(task, macro, repoNames)),
+    children: macro.tasks.map((task) => taskNode(task, macro, projectId, repoNames)),
   };
 }
 
-function epicNode(epic: EpicNode, repoNames: RepoNames): TodoNode {
+function epicNode(epic: EpicNode, projectId: number, repoNames: RepoNames): TodoNode {
   return {
     key: `epic_${epic.id}`,
     type: "epic",
     id: epic.id,
+    project_id: projectId,
     name: epic.name,
     slug: epic.slug,
     status_name: epic.status_name,
@@ -154,15 +159,15 @@ function epicNode(epic: EpicNode, repoNames: RepoNames): TodoNode {
     repo_path: null,
     repo_name: null,
     github: null,
-    children: epic.macros.map((macro) => macroNode(macro, repoNames)),
+    children: epic.macros.map((macro) => macroNode(macro, projectId, repoNames)),
   };
 }
 
 /** Top level of the ToDo list: epics first, then the macros without epic. */
 export function toTodoNodes(tree: ProjectTree, repoNames: RepoNames = {}): TodoNode[] {
   return [
-    ...tree.epics.map((epic) => epicNode(epic, repoNames)),
-    ...tree.macros.map((macro) => macroNode(macro, repoNames)),
+    ...tree.epics.map((epic) => epicNode(epic, tree.project_id, repoNames)),
+    ...tree.macros.map((macro) => macroNode(macro, tree.project_id, repoNames)),
   ];
 }
 

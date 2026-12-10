@@ -4,19 +4,22 @@ import type { MouseEvent, ReactNode } from "react";
  * Generic sidebar menu entry. Text that does not fit is cut with "..." (see .menu-item).
  * Receives already-translated text; it has no texts of its own. `children`, if any, go
  * below the label as extra lines (e.g. the info line of a project). `onContextMenu` opens
- * the entry's own context menu (the native one is never shown in the sidebar).
+ * the entry's own context menu (the native one is never shown in the sidebar). `icon`, if
+ * any, goes before the label, on its line.
  */
 export function MenuItem({
   label,
   active = false,
   onClick,
   onContextMenu,
+  icon,
   children,
 }: {
   label: string;
   active?: boolean;
   onClick?: () => void;
   onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
+  icon?: ReactNode;
   children?: ReactNode;
 }) {
   const className = ["menu-item", onClick ? "" : "menu-item--disabled", active ? "menu-item--active" : ""]
@@ -43,7 +46,14 @@ export function MenuItem({
           : undefined
       }
     >
-      <div className="menu-item__label">{label}</div>
+      {icon ? (
+        <div className="menu-item__row">
+          {icon}
+          <div className="menu-item__label">{label}</div>
+        </div>
+      ) : (
+        <div className="menu-item__label">{label}</div>
+      )}
       {children}
     </div>
   );

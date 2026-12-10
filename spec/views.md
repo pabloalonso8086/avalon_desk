@@ -71,9 +71,9 @@ De arriba abajo:
 
 El logo de la aplicación no va en el sidebar, sino en la barra de título.
 
-1. **Menú "Home"**: de momento sin funcionalidad.
-2. **Menú "Personal"**: abre la vista *Personal* (ruta `/personal`). Se marca mientras está abierta.
-3. **Listado de proyectos**: cada proyecto es una entrada del menú.
+1. **Menú "Home"**: con el icono `house-arrow-left` (Lucide) delante del texto. De momento sin funcionalidad.
+2. **Menú "Personal"**: con el icono `user-round-check` (Lucide) delante del texto. Abre la vista *Personal* (ruta `/personal`). Se marca mientras está abierta.
+3. **Listado de proyectos**: título *Projects* con el icono `pickaxe` (Lucide) delante. Cada proyecto es una entrada del menú.
    - Va dentro de un div con scroll vertical si el contenido supera el alto.
    - El texto que no cabe en horizontal se corta con "…".
    - Cada proyecto ocupa dos líneas, alineadas a la izquierda y sin espaciado propio:
@@ -112,7 +112,7 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
      - Limitación: si se interrumpe a Claude (Esc) no salta ningún hook, así que el estado sigue en *trabajando* hasta la siguiente petición.
    - Al pulsar una terminal se abre su proyecto y se muestra en el panel inferior del minion. Se marca la terminal que está en pantalla.
    - Ocupa como máximo el 40 % del alto del sidebar; si no cabe, hace scroll. Sin terminales, muestra un aviso. Si una terminal no se puede abrir, aparece un error bajo el título.
-5. **Menú "Ajustes"**: fijo en la parte inferior. Abre la vista *Ajustes* (ruta `/settings`). Cada ajuste indica dónde se guarda: en `settings.json` o en la base de datos (ver `spec/data-model.md`).
+5. **Menú "Ajustes"**: fijo en la parte inferior, con el icono `settings-gear` (codicons) delante del texto y un padding vertical pedido en su contenedor (`sidebar__footer`). Abre la vista *Ajustes* (ruta `/settings`). Cada ajuste indica dónde se guarda: en `settings.json` o en la base de datos (ver `spec/data-model.md`).
 
 El listado de proyectos se recarga cuando se crea o actualiza un proyecto (evento de ventana `avalon:projects-changed`).
 
@@ -135,7 +135,7 @@ Primera entrada del menú y ajuste seleccionado al abrir *Ajustes*. Se guarda en
 
 ### Ajuste "General"
 
-Tercera entrada del menú. Se guarda en `settings.json` (`general`). Cada opción se guarda al cambiarla.
+Cuarta entrada del menú. Se guarda en `settings.json` (`general`). Cada opción se guarda al cambiarla.
 
 - Check "Ocultar ramas principales (main, develop, master)" (`general.hide_main_branches`), marcado por defecto. Marcado, el desplegable de ramas del popup de macros no muestra `main`, `develop` ni `master` (sin distinguir mayúsculas), así que no se pueden elegir. Si el ítem ya tenía una de ellas, se conserva como opción para no perderla.
 
@@ -164,6 +164,14 @@ Se guarda en la base de datos (`projects`, `repos`).
 Vacío, el botón es **"Crear"**. Al guardar, el formulario pasa a modo edición del proyecto guardado.
 
 **Catálogo** (debajo): tabla con nombre, slug, estado, fecha límite y número de repositorios. Al pulsar una fila, el formulario se rellena con los datos actuales y el botón pasa a ser **"Actualizar"**.
+
+### Ajuste "Statuses"
+
+Tercera entrada del menú (*Estados*). Se guarda en la base de datos (`statuses`). Como en *Projects*: formulario arriba y catálogo debajo.
+
+- **Formulario** (`StatusForm`): nombre, orden (`position`) y prioridad, que se ven pero no se pueden editar, y la descripción (`statuses.description`), el único campo editable. Sin estado elegido, todo está deshabilitado con un aviso. El botón **Update** (*Actualizar*) guarda la descripción (sin espacios al principio ni al final; puede quedar vacía) y solo se activa si ha cambiado.
+- **Catálogo** (`StatusCatalog`): tabla con orden, nombre, prioridad y descripción, en el orden del ciclo de vida. Pulsar un estado lo carga en el formulario.
+- Nombres y descripciones son datos de la base de datos: no se traducen.
 
 ### Ajuste "Accounts"
 
@@ -195,7 +203,7 @@ Listado de las épicas, macros y tareas del proyecto.
 - Cada ítem lleva anidados los ítems inferiores que tiene asociados.
 - Cada ítem va en un marco ligeramente redondeado (`--theme-color-todo-item-border`). Entre ítems solo hay un ligero espacio vertical (`gap`), sin márgenes ni paddings añadidos.
 - La sangría depende del **tipo**, no del anidamiento: épicas sin sangría, macros un nivel y tareas dos, tengan ítem superior o no (una macro sin épica va igual de sangrada que una dentro de una épica). Así, aun con todo plegado, la sangría muestra de un vistazo el alcance de cada ítem: cuanto más alto en la jerarquía, mayor alcance.
-- Cada ítem ocupa dos líneas (tres las macros): en la primera, el botón de plegar/expandir, el tipo y el nombre. El tipo se muestra con su icono (`ItemTypeIcon`), sin texto, en el color del tipo: épicas en azul, macros en naranja y tareas en verde (`--theme-color-item-*`); el nombre traducido del tipo queda como tooltip; en la segunda, a la izquierda el nombre de su repositorio si tiene uno (el mismo que muestra su terminal: final de la URL sin `.git` o, si no, el nombre de la carpeta; las tareas usan el de su macro; las épicas no tienen repositorio) y el estado alineado a la derecha.
+- Cada ítem ocupa dos líneas (tres las macros): en la primera, el botón de plegar/expandir, el tipo y el nombre. El tipo se muestra con su icono (`ItemTypeIcon`), sin texto, en el color del tipo: épicas en azul, macros en naranja y tareas en verde (`--theme-color-item-*`); el nombre traducido del tipo queda como tooltip (en las tareas, seguido del estado). Las tareas muestran su estado en el icono (`TaskStatusIcon`): en *Done*, *Published*, *Deploy Requested* y *Canceled* conservan `square-check-big` en verde; en *Blocked*, `square-dashed-x-corner` en rojo (`danger`); en *Paused*, `pause` en naranja (`--theme-color-item-paused`); en cualquier otro estado, `square` en gris (`text-muted`). Igual en el árbol y el calendario de la vista personal; en la segunda, a la izquierda el nombre de su repositorio si tiene uno (el mismo que muestra su terminal: final de la URL sin `.git` o, si no, el nombre de la carpeta; las tareas usan el de su macro; las épicas no tienen repositorio) y el estado alineado a la derecha.
 - Tercera línea, solo en macros que tengan rama, issue o spec pendiente (las tareas comparten las de su macro y no la repiten), en texto atenuado y pequeño:
   - La rama, con el icono `git-branch` de codicons, y a su lado los assignees de su pull request abierto en GitHub (`@login`, en el color de acento).
   - El issue como `#N`, con el icono `issues` de codicons, y a su lado sus assignees en GitHub.
@@ -205,7 +213,8 @@ Listado de las épicas, macros y tareas del proyecto.
 - Al pulsar un ítem, queda seleccionado (también con Enter o Espacio). La selección es el **ítem en curso**: decide qué muestra el explorador de archivos, qué aparece en el centro de la barra de título y dónde se agregan los ítems nuevos. Sin selección, el ítem en curso es el proyecto. Plegar o expandir no selecciona.
 - Pulsar el proyecto en el menú lateral o en la barra de título lo deja como ítem en curso (quita la selección del ToDo).
 - Doble clic en un ítem (o F2 con el foco en él) abre su popup de edición.
-- Botón derecho en un ítem (o la tecla de menú contextual) lo selecciona y abre su **menú contextual** (`TodoItemContextMenu`). Por ahora tiene una sola opción:
+- Botón derecho en un ítem (o la tecla de menú contextual) lo selecciona y abre su **menú contextual** (`TodoItemContextMenu`). Opciones:
+  - **Abrir terminal** (`TodoItemTerminalItem`, solo en macros; icono `terminal` de codicons, `RepoTerminalIcon`): abre una terminal de la macro en la carpeta local de su repositorio y abre su proyecto para mostrarla (también desde *Personal*). Deshabilitada si el repositorio ya tiene una terminal abierta (bloqueo de repositorio, `spec/data-model.md`), icono en gris; si la macro no tiene repositorio o este no tiene carpeta local, icono en rojo. Habilitada, icono en verde.
   - **Crear cambio desde specs** (icono `lighthouse` de lucide): escribe en la terminal del repositorio de la macro `/faro:cambio <slug>` con su fichero de notas como specs (ver *Specs desde las notas* en `spec/data-model.md`) y muestra esa terminal (abre el proyecto de la terminal si no está en pantalla, p. ej. desde *Personal*). Solo habilitada en macros cuyo repositorio tenga una terminal abierta (la haya abierto cualquier macro) con Claude Code esperando órdenes (*idle* o *done*).
 
 **Arrastrar elementos:** un elemento se arrastra con el ratón y se suelta sobre su nuevo superior del mismo proyecto:
@@ -271,7 +280,7 @@ En el árbol y en el calendario, igual que en el ToDo:
 
 - Clic (o Enter/Espacio) selecciona el ítem en las dos columnas y muestra sus notas.
 - Doble clic (o F2) abre su popup de edición. Al guardar, la vista se recarga.
-- Botón derecho (o la tecla de menú contextual) lo selecciona y abre `TodoItemContextMenu`, con las mismas restricciones: *Crear cambio desde specs* solo en macros con repositorio cuya terminal esté abierta y con Claude Code esperando órdenes. Al usarlo se abre el proyecto de esa terminal para mostrarla.
+- Botón derecho (o la tecla de menú contextual) lo selecciona y abre `TodoItemContextMenu`, con las mismas opciones y restricciones: *Abrir terminal* en macros, *Crear cambio desde specs* solo en macros con repositorio cuya terminal esté abierta y con Claude Code esperando órdenes. Al usarlo se abre el proyecto de esa terminal para mostrarla.
 
 Los ítems se recargan al abrir la vista, al guardar un ítem y cuando cambian ítems o proyectos fuera de ella (`avalon:items-changed`, `avalon:projects-changed`).
 

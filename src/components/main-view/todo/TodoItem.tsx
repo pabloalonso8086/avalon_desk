@@ -125,7 +125,7 @@ export function TodoItem({
           ) : (
             <span className="todo-item__toggle-spacer" />
           )}
-          <TodoItemType type={item.type} />
+          <TodoItemType type={item.type} status={item.status_name} />
           <span className="todo-item__name" title={item.name}>
             {item.name}
           </span>

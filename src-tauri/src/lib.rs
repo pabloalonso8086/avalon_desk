@@ -60,6 +60,7 @@ pub fn run() {
             commands::update_project,
             commands::get_project_tree,
             commands::list_statuses,
+            commands::update_status_description,
             commands::list_repos,
             commands::create_repo,
             commands::update_repo_path,

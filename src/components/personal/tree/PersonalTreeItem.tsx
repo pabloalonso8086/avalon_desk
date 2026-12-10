@@ -67,7 +67,7 @@ export function PersonalTreeItem({
         ) : (
           <span className="todo-item__toggle-spacer" />
         )}
-        <TodoItemType type={item.type} />
+        <TodoItemType type={item.type} status={item.status_name} />
         <span className="personal-tree__name" title={item.name}>
           {item.name}
         </span>

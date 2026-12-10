@@ -1,11 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { ContextMenuItem } from "~/components/context-menu/ContextMenuItem";
+import { RepoTerminalIcon } from "~/components/terminals/RepoTerminalIcon";
+import type { RepoTerminalStatus } from "~/components/terminals/RepoTerminalIcon";
 import { useTerminals } from "~/components/terminals/TerminalsProvider";
 import { useTranslation } from "~/i18n";
 import type { Repo } from "~/lib/api/repos";
 import { repoDisplayName } from "~/lib/repoName";
-import { ProjectRepoTerminalIcon } from "./ProjectRepoTerminalIcon";
-import type { RepoTerminalStatus } from "./ProjectRepoTerminalIcon";
 
 /**
  * Option of the project context menu that opens a terminal in the local folder of one of
@@ -40,7 +40,7 @@ export function ProjectRepoTerminalItem({
   return (
     <ContextMenuItem
       label={t("open").replace("{repo}", name)}
-      icon={<ProjectRepoTerminalIcon status={status} />}
+      icon={<RepoTerminalIcon status={status} />}
       disabled={status !== "ready"}
       onSelect={openTerminal}
       onClose={onClose}

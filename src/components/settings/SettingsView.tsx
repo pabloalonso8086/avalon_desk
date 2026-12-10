@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AccountsSettings } from "./accounts/AccountsSettings";
 import { GeneralSettings } from "./general/GeneralSettings";
 import { ProjectSettings } from "./projects/ProjectSettings";
+import { StatusSettings } from "./statuses/StatusSettings";
 import { ThemeSettings } from "./theme/ThemeSettings";
 import { SETTINGS, SettingsMenu } from "./SettingsMenu";
 import type { SettingId } from "./SettingsMenu";
@@ -28,6 +29,7 @@ export function SettingsView() {
       <section className="settings-view__panel">
         {active === "theme" && <ThemeSettings key={resetKey} />}
         {active === "projects" && <ProjectSettings key={resetKey} />}
+        {active === "statuses" && <StatusSettings key={resetKey} />}
         {active === "general" && <GeneralSettings key={resetKey} />}
         {active === "accounts" && <AccountsSettings key={resetKey} />}
       </section>
