@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AccountsSettings } from "./accounts/AccountsSettings";
+import { CommandSettings } from "./commands/CommandSettings";
 import { GeneralSettings } from "./general/GeneralSettings";
 import { ProjectSettings } from "./projects/ProjectSettings";
 import { StatusSettings } from "./statuses/StatusSettings";
@@ -27,11 +28,12 @@ export function SettingsView() {
         <SettingsMenu active={active} onSelect={select} />
       </aside>
       <section className="settings-view__panel">
+        {active === "general" && <GeneralSettings key={resetKey} />}
+        {active === "commands" && <CommandSettings key={resetKey} />}
         {active === "theme" && <ThemeSettings key={resetKey} />}
+        {active === "accounts" && <AccountsSettings key={resetKey} />}
         {active === "projects" && <ProjectSettings key={resetKey} />}
         {active === "statuses" && <StatusSettings key={resetKey} />}
-        {active === "general" && <GeneralSettings key={resetKey} />}
-        {active === "accounts" && <AccountsSettings key={resetKey} />}
       </section>
     </div>
   );

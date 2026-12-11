@@ -6,7 +6,10 @@ import type { ProjectMenuEntry } from "~/lib/api/projects";
 import { PROJECTS_CHANGED } from "~/lib/events";
 import { ProjectMenuItem } from "./ProjectMenuItem";
 
-/** Project list inside the sidebar. Scrolls vertically when it overflows. */
+/**
+ * Project list inside the sidebar, the "Personal" project first (`listProjects`). Scrolls
+ * vertically when it overflows.
+ */
 export function ProjectMenu() {
   const t = useTranslation("projectMenu");
   const [projects, setProjects] = useState<ProjectMenuEntry[]>([]);

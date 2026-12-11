@@ -65,11 +65,13 @@ type TerminalsContextValue = {
    * Claude creates are linked to it (spec/data-model.md, "Vincular rama e issue").
    * With `working` (default true), a running Claude is then taken as working; false for
    * lines that fire no hook to end that state (built-in slash commands, `~/lib/claude`).
+   * With `submit` false (default true), the line is only typed, without pressing Enter,
+   * for the user to finish it; Claude's state is then left as it is.
    */
   send: (repoId: number, line: string, options?: SendOptions) => Promise<boolean>;
 };
 
-type SendOptions = { macroId?: number; working?: boolean };
+type SendOptions = { macroId?: number; working?: boolean; submit?: boolean };
 
 const TerminalsContext = createContext<TerminalsContextValue | null>(null);
 
@@ -131,7 +133,7 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
     linkTerminal(sessionId, macroId).catch((reason: unknown) => console.error("Could not link the terminal", reason));
   }, []);
 
-  const send = useCallback(async (repoId: number, line: string, { macroId, working = true }: SendOptions = {}) => {
+  const send = useCallback(async (repoId: number, line: string, { macroId, working = true, submit = true }: SendOptions = {}) => {
     const sessionId = sessions.current.get(repoId);
     if (sessionId === undefined) return false;
     if (macroId !== undefined) {
@@ -140,6 +142,7 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
       );
     }
     await writeTerminal(sessionId, line);
+    if (!submit) return true;
     await new Promise((resolve) => window.setTimeout(resolve, SUBMIT_DELAY_MS));
     await writeTerminal(sessionId, "\r");
     if (working) setAgents((current) => (repoId in current ? { ...current, [repoId]: "working" } : current));

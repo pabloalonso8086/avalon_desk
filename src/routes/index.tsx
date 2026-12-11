@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { HomeView } from "~/components/home/HomeView";
 
-/** Main view container starts empty: Home has no functionality yet. */
+/** Home view: the dashboard. */
 export const Route = createFileRoute("/")({
-  component: () => null,
+  component: HomeView,
 });

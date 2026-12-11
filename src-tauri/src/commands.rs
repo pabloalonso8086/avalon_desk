@@ -10,6 +10,8 @@ use rusqlite::Connection;
 use tauri::{AppHandle, Manager, State};
 
 use crate::claude_launch::ClaudeLaunch;
+use crate::db::commands::{self as saved_commands, Command, CommandInput, CommandType};
+use crate::db::dashboard::{self, DashboardCounts};
 use crate::db::github_accounts::{self, GithubAccount, OwnerRule};
 use crate::db::item_edit::{self, ItemDetail, ItemInput};
 use crate::db::item_move;
@@ -93,6 +95,44 @@ pub fn list_statuses(db: State<'_, Database>) -> Result<Vec<Status>, String> {
 pub fn update_status_description(db: State<'_, Database>, id: i64, description: String) -> Result<Status, String> {
     let conn = db.0.lock().map_err(to_message)?;
     statuses::update_description(&conn, id, &description).map_err(to_message)
+}
+
+/// Totals of projects, epics and macros for the Home dashboard.
+#[tauri::command]
+pub fn get_dashboard_counts(db: State<'_, Database>) -> Result<DashboardCounts, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    dashboard::counts(&conn).map_err(to_message)
+}
+
+/// Types a command can have (consola, agente), for the dropdown of Settings > Commands.
+#[tauri::command]
+pub fn list_command_types(db: State<'_, Database>) -> Result<Vec<CommandType>, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    saved_commands::list_types(&conn).map_err(to_message)
+}
+
+#[tauri::command]
+pub fn list_commands(db: State<'_, Database>) -> Result<Vec<Command>, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    saved_commands::list(&conn).map_err(to_message)
+}
+
+#[tauri::command]
+pub fn create_command(db: State<'_, Database>, input: CommandInput) -> Result<Command, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    saved_commands::create(&conn, &input).map_err(to_message)
+}
+
+#[tauri::command]
+pub fn update_command(db: State<'_, Database>, id: i64, input: CommandInput) -> Result<Command, String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    saved_commands::update(&conn, id, &input).map_err(to_message)
+}
+
+#[tauri::command]
+pub fn delete_command(db: State<'_, Database>, id: i64) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_message)?;
+    saved_commands::delete(&conn, id).map_err(to_message)
 }
 
 /// Repos of a project.
@@ -478,15 +518,21 @@ pub fn claude_launch_command(
 }
 
 /// Opens a shell in `cwd`. Its output arrives through `on_event`. Returns the session id.
+/// Starting the shell can be slow (e.g. the antivirus scanning it): it runs on a blocking
+/// thread so the main thread (the UI) is not held.
 #[tauri::command]
-pub fn terminal_open(
-    terminals: State<'_, Terminals>,
+pub async fn terminal_open(
+    app: AppHandle,
     cwd: String,
     cols: u16,
     rows: u16,
     on_event: tauri::ipc::Channel<TerminalEvent>,
 ) -> Result<u32, String> {
-    terminals.open(Path::new(&cwd), cols, rows, on_event)
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Terminals>().open(Path::new(&cwd), cols, rows, on_event)
+    })
+    .await
+    .map_err(to_message)?
 }
 
 #[tauri::command]

@@ -9,6 +9,8 @@ mod faro_specs;
 mod git;
 mod github;
 mod github_sync;
+mod gitlab;
+mod keep_awake;
 mod macro_link;
 mod mcp;
 mod notes;
@@ -17,6 +19,8 @@ mod settings;
 mod terminal;
 
 use std::sync::Mutex;
+
+use tauri::{Manager, WindowEvent};
 
 use claude_launch::ClaudeLaunch;
 use commands::Database;
@@ -45,6 +49,11 @@ pub fn run() {
         .manage(ExplorerWatchers::default())
         .manage(GithubSync::default())
         .manage(McpServer::default())
+        .on_window_event(|window, event| {
+            if let WindowEvent::Focused(focused) = event {
+                window.state::<Terminals>().set_focused(*focused);
+            }
+        })
         .setup(move |app| {
             github_sync::start_background(app.handle().clone());
             claude_hooks::install();
@@ -61,6 +70,12 @@ pub fn run() {
             commands::get_project_tree,
             commands::list_statuses,
             commands::update_status_description,
+            commands::get_dashboard_counts,
+            commands::list_command_types,
+            commands::list_commands,
+            commands::create_command,
+            commands::update_command,
+            commands::delete_command,
             commands::list_repos,
             commands::create_repo,
             commands::update_repo_path,

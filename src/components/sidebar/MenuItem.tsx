@@ -5,7 +5,8 @@ import type { MouseEvent, ReactNode } from "react";
  * Receives already-translated text; it has no texts of its own. `children`, if any, go
  * below the label as extra lines (e.g. the info line of a project). `onContextMenu` opens
  * the entry's own context menu (the native one is never shown in the sidebar). `icon`, if
- * any, goes before the label, on its line.
+ * any, goes before the label, on its line; `trailing`, if any, at the right end of that line
+ * (e.g. a button).
  */
 export function MenuItem({
   label,
@@ -13,6 +14,7 @@ export function MenuItem({
   onClick,
   onContextMenu,
   icon,
+  trailing,
   children,
 }: {
   label: string;
@@ -20,6 +22,7 @@ export function MenuItem({
   onClick?: () => void;
   onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
   icon?: ReactNode;
+  trailing?: ReactNode;
   children?: ReactNode;
 }) {
   const className = ["menu-item", onClick ? "" : "menu-item--disabled", active ? "menu-item--active" : ""]
@@ -46,10 +49,11 @@ export function MenuItem({
           : undefined
       }
     >
-      {icon ? (
+      {icon || trailing ? (
         <div className="menu-item__row">
           {icon}
           <div className="menu-item__label">{label}</div>
+          {trailing && <div className="menu-item__trailing">{trailing}</div>}
         </div>
       ) : (
         <div className="menu-item__label">{label}</div>

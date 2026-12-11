@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { ContextMenu } from "~/components/context-menu/ContextMenu";
 import type { ContextMenuPoint } from "~/components/context-menu/ContextMenu";
 import { ContextMenuItem } from "~/components/context-menu/ContextMenuItem";
@@ -6,10 +5,9 @@ import { ContextMenuSeparator } from "~/components/context-menu/ContextMenuSepar
 import { useGithubSync } from "~/components/github/GithubSyncProvider";
 import { useTranslation } from "~/i18n";
 import type { ProjectMenuEntry } from "~/lib/api/projects";
-import { listRepos } from "~/lib/api/repos";
-import type { Repo } from "~/lib/api/repos";
 import { ProjectRepoTerminalItem } from "./ProjectRepoTerminalItem";
 import { RefreshIcon } from "./RefreshIcon";
+import { useProjectRepos } from "./useProjectRepos";
 
 /**
  * Context menu of a sidebar project:
@@ -29,19 +27,7 @@ export function ProjectContextMenu({
 }) {
   const t = useTranslation("projectContextMenu");
   const { syncing, sync } = useGithubSync();
-  const [repos, setRepos] = useState<Repo[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    listRepos(project.id)
-      .then((list) => {
-        if (active) setRepos(list);
-      })
-      .catch((error: unknown) => console.error("Could not load the repos of the project", error));
-    return () => {
-      active = false;
-    };
-  }, [project.id]);
+  const repos = useProjectRepos(project.id);
 
   return (
     <ContextMenu at={at} label={t("label")} onClose={onClose}>

@@ -1,9 +1,9 @@
 import { useMatchRoute, useNavigate } from "@tanstack/react-router";
-import IconUserRoundCheck from "~icons/lucide/user-round-check";
+import IconCoffee from "~icons/codicon/coffee";
 import { useTranslation } from "~/i18n";
 import { MenuItem } from "./MenuItem";
 
-/** "Personal" menu entry, above the projects. Opens the Personal view (`/personal`). */
+/** "Agenda" menu entry, between Home and the projects. Opens the Agenda view (`/personal`). */
 export function PersonalMenuItem() {
   const t = useTranslation("personalMenuItem");
   const navigate = useNavigate();
@@ -12,7 +12,7 @@ export function PersonalMenuItem() {
   return (
     <MenuItem
       label={t("label")}
-      icon={<IconUserRoundCheck className="menu-item__icon" aria-hidden="true" />}
+      icon={<IconCoffee className="menu-item__icon" aria-hidden="true" />}
       active={active}
       onClick={() => void navigate({ to: "/personal" })}
     />

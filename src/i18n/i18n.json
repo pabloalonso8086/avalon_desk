@@ -75,6 +75,22 @@
       }
     }
   },
+  "homeView": {
+    "languages": {
+      "en": {
+        "projects": "Projects",
+        "epics": "Epics",
+        "macros": "Macros",
+        "loadError": "Could not load the totals:"
+      },
+      "es": {
+        "projects": "Proyectos",
+        "epics": "Épicas",
+        "macros": "Macros",
+        "loadError": "No se pudieron cargar los totales:"
+      }
+    }
+  },
   "homeMenuItem": {
     "languages": {
       "en": {
@@ -88,10 +104,10 @@
   "personalMenuItem": {
     "languages": {
       "en": {
-        "label": "Personal"
+        "label": "Agenda"
       },
       "es": {
-        "label": "Personal"
+        "label": "Agenda"
       }
     }
   },
@@ -116,6 +132,20 @@
       "es": {
         "label": "Opciones del proyecto",
         "refresh": "Actualizar desde remoto"
+      }
+    }
+  },
+  "repoTerminalButton": {
+    "languages": {
+      "en": {
+        "open": "Open terminal in {repo}",
+        "alreadyOpen": "The repository already has an open terminal",
+        "noPath": "The repository has no local folder"
+      },
+      "es": {
+        "open": "Abrir terminal en {repo}",
+        "alreadyOpen": "El repositorio ya tiene una terminal abierta",
+        "noPath": "El repositorio no tiene carpeta local"
       }
     }
   },
@@ -184,6 +214,16 @@
         "errorNotInProject": "Avalon: el repositorio no es de este proyecto.",
         "errorNoPath": "Avalon: el repositorio no tiene carpeta local.",
         "errorLaunch": "Avalon: no se ha podido preparar el lanzamiento de Claude."
+      }
+    }
+  },
+  "gitlabStatusIcon": {
+    "languages": {
+      "en": {
+        "notAvailable": "GitLab repositories: synchronization with GitLab is not available yet"
+      },
+      "es": {
+        "notAvailable": "Repositorios de GitLab: la sincronización con GitLab aún no está disponible"
       }
     }
   },
@@ -290,18 +330,90 @@
   "settingsMenu": {
     "languages": {
       "en": {
-        "theme": "Theme",
-        "projects": "Projects",
-        "statuses": "Statuses",
         "general": "General",
-        "accounts": "Accounts"
+        "commands": "Commands",
+        "theme": "Theme",
+        "accounts": "Accounts",
+        "projects": "Projects",
+        "statuses": "Statuses"
       },
       "es": {
-        "theme": "Tema",
-        "projects": "Proyectos",
-        "statuses": "Estados",
         "general": "General",
-        "accounts": "Cuentas"
+        "commands": "Comandos",
+        "theme": "Tema",
+        "accounts": "Cuentas",
+        "projects": "Proyectos",
+        "statuses": "Estados"
+      }
+    }
+  },
+  "commandSettings": {
+    "languages": {
+      "en": {
+        "loadError": "Could not load the commands:"
+      },
+      "es": {
+        "loadError": "No se pudieron cargar los comandos:"
+      }
+    }
+  },
+  "commandForm": {
+    "languages": {
+      "en": {
+        "titleNew": "New command",
+        "titleEdit": "Command",
+        "command": "Command",
+        "create": "Create",
+        "update": "Update",
+        "delete": "Delete",
+        "new": "New command",
+        "saved": "Command saved.",
+        "errorCommandRequired": "Write the command.",
+        "errorTypeUnknown": "The selected type does not exist.",
+        "errorGeneric": "Could not save the command:",
+        "immediatelySend": "Send immediately",
+        "immediatelySendHint": "When picked in the terminal, press Enter. Unchecked, the command is only typed and waits for you."
+      },
+      "es": {
+        "titleNew": "Nuevo comando",
+        "titleEdit": "Comando",
+        "command": "Comando",
+        "create": "Crear",
+        "update": "Actualizar",
+        "delete": "Borrar",
+        "new": "Nuevo comando",
+        "saved": "Comando guardado.",
+        "errorCommandRequired": "Escribe el comando.",
+        "errorTypeUnknown": "El tipo elegido no existe.",
+        "errorGeneric": "No se pudo guardar el comando:",
+        "immediatelySend": "Enviar inmediatamente",
+        "immediatelySendHint": "Al elegirlo en la terminal, pulsa Enter. Sin marcar, el comando solo se escribe y espera a que lo envíes."
+      }
+    }
+  },
+  "commandTypeSelect": {
+    "languages": {
+      "en": {
+        "label": "Type"
+      },
+      "es": {
+        "label": "Tipo"
+      }
+    }
+  },
+  "commandCatalog": {
+    "languages": {
+      "en": {
+        "title": "Commands",
+        "empty": "There are no commands.",
+        "type": "Type",
+        "command": "Command"
+      },
+      "es": {
+        "title": "Comandos",
+        "empty": "No hay comandos.",
+        "type": "Tipo",
+        "command": "Comando"
       }
     }
   },
@@ -619,35 +731,85 @@
       }
     }
   },
-  "projectRepoList": {
+  "projectRepoCatalog": {
     "languages": {
       "en": {
+        "url": "URL",
+        "path": "Local path",
+        "role": "Role",
+        "account": "GitHub account",
+        "origin": "Origin",
         "empty": "This project has no repositories yet"
       },
       "es": {
+        "url": "URL",
+        "path": "Ruta local",
+        "role": "Rol",
+        "account": "Cuenta de GitHub",
+        "origin": "Origen",
         "empty": "Este proyecto aún no tiene repositorios"
       }
     }
   },
-  "projectRepoItem": {
+  "projectRepoCatalogRow": {
     "languages": {
       "en": {
+        "accountAuto": "Automatic",
+        "own": "Own",
+        "linked": "Other project",
+        "frontend": "Frontend",
+        "api": "API",
+        "docs": "Documentation",
+        "architecture": "Architecture",
+        "ui-lib": "UI components",
+        "tests": "Tests",
+        "other": "Other"
+      },
+      "es": {
+        "accountAuto": "Automática",
+        "own": "Propio",
+        "linked": "Otro proyecto",
+        "frontend": "Frontend",
+        "api": "API",
+        "docs": "Documentación",
+        "architecture": "Arquitectura",
+        "ui-lib": "Componentes UI",
+        "tests": "Tests",
+        "other": "Otro"
+      }
+    }
+  },
+  "editRepoForm": {
+    "languages": {
+      "en": {
+        "title": "Edit repository",
+        "url": "URL",
         "path": "Local path",
         "account": "GitHub account",
         "accountAuto": "Automatic (organization rule or default account)",
         "noAccounts": "Add accounts in Settings > Accounts.",
         "linked": "Added from another project. Path, role, description and account are shared with every project that uses it.",
         "description": "Description",
-        "descriptionHint": "What Claude should look for in this repository when it works on another one of the project."
+        "descriptionHint": "What Claude should look for in this repository when it works on another one of the project.",
+        "update": "Update repository",
+        "new": "New repository",
+        "saved": "Repository saved",
+        "errorGeneric": "Could not save the repository:"
       },
       "es": {
+        "title": "Editar repositorio",
+        "url": "URL",
         "path": "Ruta local",
         "account": "Cuenta de GitHub",
         "accountAuto": "Automática (regla de organización o cuenta por defecto)",
         "noAccounts": "Añade cuentas en Ajustes > Cuentas.",
         "linked": "Añadido desde otro proyecto. La ruta, el rol, la descripción y la cuenta se comparten con todos los proyectos que lo usan.",
         "description": "Descripción",
-        "descriptionHint": "Qué debe buscar Claude en este repositorio cuando trabaje en otro del proyecto."
+        "descriptionHint": "Qué debe buscar Claude en este repositorio cuando trabaje en otro del proyecto.",
+        "update": "Actualizar repositorio",
+        "new": "Nuevo repositorio",
+        "saved": "Repositorio guardado",
+        "errorGeneric": "No se ha podido guardar el repositorio:"
       }
     }
   },
@@ -850,14 +1012,14 @@
   "personalTree": {
     "languages": {
       "en": {
-        "title": "Personal",
+        "title": "Agenda",
         "label": "Items of every project",
         "loading": "Loading…",
         "empty": "There are no projects yet",
         "loadError": "Could not load the items:"
       },
       "es": {
-        "title": "Personal",
+        "title": "Agenda",
         "label": "Elementos de todos los proyectos",
         "loading": "Cargando…",
         "empty": "Aún no hay proyectos",
@@ -948,11 +1110,13 @@
       "en": {
         "loading": "Loading…",
         "empty": "This project has no epics, macros or tasks yet",
+        "emptyRepo": "This repository has no macros or tasks in this project",
         "loadError": "Could not load the items:"
       },
       "es": {
         "loading": "Cargando…",
         "empty": "Este proyecto aún no tiene épicas, macros ni tareas",
+        "emptyRepo": "Este repositorio no tiene macros ni tareas en este proyecto",
         "loadError": "No se han podido cargar los ítems:"
       }
     }

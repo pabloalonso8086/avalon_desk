@@ -227,6 +227,26 @@ Los estados siguen el flujo SDD con Faro (ver *Integración con Faro*). La colum
 
 Criterios de la prioridad: el trabajo activo pesa más que el que espera (*In Progress* > *Testing* > *Deploy Requested*); bloqueos y pausas quedan por encima de lo no iniciado, para que se vean en el superior; y los estados cerrados pesan lo mínimo (*Done* > *Published* > *Canceled*), así que un superior solo se cierra cuando se cierran todos sus hijos.
 
+### `command_types`
+
+Tipos de comando del ajuste *Commands*. Lista fija creada en la migración `009_commands.sql`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | INTEGER PK autoincremental | |
+| `name` | TEXT UNIQUE | `consola` o `agente`. Excepción pedida a la convención de guardar en inglés. **Sin traducir** |
+
+### `commands`
+
+Comandos guardados desde *Ajustes > Commands*. Migración `009_commands.sql`. La migración crea, de tipo `agente`, los comandos de Claude Code que antes estaban fijos en el menú de la terminal: `/usage`, `/context`, `/compact` y `/status`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | INTEGER PK autoincremental | |
+| `command_type_id` | INTEGER FK → `command_types.id` | Tipo del comando |
+| `command` | TEXT | Texto del comando, obligatorio. Dato del usuario: no se traduce |
+| `immediately_send` | INTEGER (bool) | Por defecto 0. Si es 1, al elegirlo en el menú de la terminal se envía (Enter); si es 0, solo se escribe y espera al usuario. Migración `010_commands_immediately_send.sql` |
+
 ### `labels`
 
 | Campo | Tipo |

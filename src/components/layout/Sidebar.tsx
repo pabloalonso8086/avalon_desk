@@ -5,7 +5,7 @@ import { SettingsMenuItem } from "~/components/sidebar/SettingsMenuItem";
 import { TerminalMenu } from "~/components/sidebar/TerminalMenu";
 
 /**
- * Left column: Home, Personal, scrollable project list, running terminals and Settings at the
+ * Left column: Home, Agenda, scrollable project list ("Personal" project first), running terminals and Settings at the
  * bottom. Width in px. The native context menu is never shown here: entries open their
  * own (`ContextMenu`), the rest none.
  */

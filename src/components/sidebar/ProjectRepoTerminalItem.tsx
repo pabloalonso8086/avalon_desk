@@ -1,8 +1,7 @@
-import { useNavigate } from "@tanstack/react-router";
 import { ContextMenuItem } from "~/components/context-menu/ContextMenuItem";
 import { RepoTerminalIcon } from "~/components/terminals/RepoTerminalIcon";
-import type { RepoTerminalStatus } from "~/components/terminals/RepoTerminalIcon";
-import { useTerminals } from "~/components/terminals/TerminalsProvider";
+import { useOpenRepoTerminal } from "~/components/terminals/useOpenRepoTerminal";
+import { useRepoTerminalStatus } from "~/components/terminals/useRepoTerminalStatus";
 import { useTranslation } from "~/i18n";
 import type { Repo } from "~/lib/api/repos";
 import { repoDisplayName } from "~/lib/repoName";
@@ -23,19 +22,9 @@ export function ProjectRepoTerminalItem({
   onClose: () => void;
 }) {
   const t = useTranslation("projectRepoTerminalItem");
-  const navigate = useNavigate();
-  const { terminals, open } = useTerminals();
+  const status = useRepoTerminalStatus(repo);
+  const openTerminal = useOpenRepoTerminal(projectId, repo);
   const name = repoDisplayName(repo);
-
-  let status: RepoTerminalStatus = "ready";
-  if (!repo.path) status = "noPath";
-  else if (terminals.some((session) => session.repoId === repo.id)) status = "open";
-
-  function openTerminal() {
-    if (status !== "ready" || !repo.path) return;
-    open({ repoId: repo.id, macroId: null, macroName: null, cwd: repo.path, name, projectId });
-    void navigate({ to: "/projects/$projectId", params: { projectId: String(projectId) } });
-  }
 
   return (
     <ContextMenuItem

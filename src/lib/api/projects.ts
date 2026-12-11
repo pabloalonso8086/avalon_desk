@@ -7,6 +7,10 @@ export type ProjectMenuEntry = {
   name: string;
   /** The project has at least one repository. */
   has_repos: boolean;
+  /** Some of its repositories is on github.com. */
+  has_github: boolean;
+  /** Some of its repositories is on GitLab (gitlab.com or a `gitlab.` host). */
+  has_gitlab: boolean;
 };
 
 /** Row of the project catalog (Projects setting). */
@@ -41,10 +45,19 @@ export type ProjectInput = {
   deadline: number | null;
 };
 
-/** Lists the projects shown in the sidebar menu. Empty outside Tauri (plain browser). */
+/** Name of the project that always goes first in the sidebar (and in the Agenda tree). */
+export const PERSONAL_PROJECT_NAME = "personal";
+
+/**
+ * Lists the projects shown in the sidebar menu, the one named "Personal" (case and
+ * surrounding spaces ignored) first, the rest in the order they come. Empty outside Tauri
+ * (plain browser).
+ */
 export async function listProjects(): Promise<ProjectMenuEntry[]> {
   if (!isTauri()) return [];
-  return invoke<ProjectMenuEntry[]>("list_projects");
+  const projects = await invoke<ProjectMenuEntry[]>("list_projects");
+  const isPersonal = (project: ProjectMenuEntry) => project.name.trim().toLowerCase() === PERSONAL_PROJECT_NAME;
+  return [...projects.filter(isPersonal), ...projects.filter((project) => !isPersonal(project))];
 }
 
 /** Lists the projects of the catalog table. Empty outside Tauri. */

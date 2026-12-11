@@ -14,8 +14,12 @@ pub struct ProjectMenuEntry {
     pub id: i64,
     pub slug: String,
     pub name: String,
-    /// The project has at least one repository (shows the GitHub icon in the sidebar).
+    /// The project has at least one repository (its own or used).
     pub has_repos: bool,
+    /// Some of its repositories is on github.com (shows the GitHub icon in the sidebar).
+    pub has_github: bool,
+    /// Some of its repositories is on GitLab (shows the GitLab icon in the sidebar).
+    pub has_gitlab: bool,
 }
 
 /// Row of the project catalog shown in the Projects setting.
@@ -77,24 +81,36 @@ impl std::fmt::Display for SaveError {
     }
 }
 
-/// Projects for the sidebar menu, alphabetically.
+/// Projects for the sidebar menu, alphabetically, with the hosts of their repositories.
 pub fn list_menu(conn: &Connection) -> rusqlite::Result<Vec<ProjectMenuEntry>> {
-    let mut stmt = conn.prepare(
-        "SELECT p.id, p.slug, p.name,
-                EXISTS (SELECT 1 FROM repos r WHERE r.project_id = p.id)
-                    OR EXISTS (SELECT 1 FROM project_repos pr WHERE pr.project_id = p.id)
-         FROM projects p
-         ORDER BY p.name COLLATE NOCASE",
+    let mut stmt = conn.prepare("SELECT id, slug, name FROM projects ORDER BY name COLLATE NOCASE")?;
+    let mut projects = stmt
+        .query_map([], |row| {
+            Ok(ProjectMenuEntry {
+                id: row.get(0)?,
+                slug: row.get(1)?,
+                name: row.get(2)?,
+                has_repos: false,
+                has_github: false,
+                has_gitlab: false,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+
+    let mut urls = conn.prepare(
+        "SELECT url FROM repos WHERE project_id = ?1
+         UNION
+         SELECT r.url FROM project_repos pr JOIN repos r ON r.id = pr.repo_id WHERE pr.project_id = ?1",
     )?;
-    let rows = stmt.query_map([], |row| {
-        Ok(ProjectMenuEntry {
-            id: row.get(0)?,
-            slug: row.get(1)?,
-            name: row.get(2)?,
-            has_repos: row.get(3)?,
-        })
-    })?;
-    rows.collect()
+    for project in &mut projects {
+        let project_urls = urls
+            .query_map([project.id], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        project.has_repos = !project_urls.is_empty();
+        project.has_github = project_urls.iter().any(|url| crate::github::parse_repo_url(url).is_some());
+        project.has_gitlab = project_urls.iter().any(|url| crate::gitlab::is_gitlab_url(url));
+    }
+    Ok(projects)
 }
 
 /// Projects for the catalog table, alphabetically.
@@ -253,6 +269,22 @@ mod tests {
         assert_eq!(project.slug, "my-project");
         assert_eq!(project.status_id, statuses::id_by_name(&conn, "Triage").unwrap());
         assert_eq!(project.closed_at, None);
+    }
+
+    #[test]
+    fn menu_tells_the_hosts_of_the_repos() {
+        let conn = open_in_memory();
+        let github = create(&conn, &input("A")).unwrap();
+        let gitlab = create(&conn, &input("B")).unwrap();
+        let empty = create(&conn, &input("C")).unwrap();
+        repos::create(&conn, github.id, "https://github.com/org/a.git", None).unwrap();
+        let shared = repos::create(&conn, gitlab.id, "git@gitlab.com:org/b.git", None).unwrap();
+        repos::link(&conn, github.id, shared.id).unwrap();
+        let menu = list_menu(&conn).unwrap();
+        let entry = |id: i64| menu.iter().find(|project| project.id == id).unwrap();
+        assert!(entry(github.id).has_repos && entry(github.id).has_github && entry(github.id).has_gitlab);
+        assert!(entry(gitlab.id).has_repos && !entry(gitlab.id).has_github && entry(gitlab.id).has_gitlab);
+        assert!(!entry(empty.id).has_repos && !entry(empty.id).has_github && !entry(empty.id).has_gitlab);
     }
 
     #[test]

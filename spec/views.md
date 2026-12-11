@@ -71,18 +71,20 @@ De arriba abajo:
 
 El logo de la aplicación no va en el sidebar, sino en la barra de título.
 
-1. **Menú "Home"**: con el icono `house-arrow-left` (Lucide) delante del texto. De momento sin funcionalidad.
-2. **Menú "Personal"**: con el icono `user-round-check` (Lucide) delante del texto. Abre la vista *Personal* (ruta `/personal`). Se marca mientras está abierta.
-3. **Listado de proyectos**: título *Projects* con el icono `pickaxe` (Lucide) delante. Cada proyecto es una entrada del menú.
+1. **Menú "Home"**: con el icono `house-arrow-left` (Lucide) delante del texto. Abre la vista Home (`/`) y queda marcado mientras está abierta.
+2. **Menú "Agenda"**: con el icono `coffee` (codicons) delante del texto. Abre la vista *Agenda* (ruta `/personal`). Se marca mientras está abierta.
+3. **Listado de proyectos**: título *Projects* con el icono `pickaxe` (Lucide) delante. Cada proyecto es una entrada del menú, sin icono propio (solo los de GitHub/GitLab de la segunda línea si tiene repos), con un pequeño padding a la izquierda que la tabula respecto al título. El proyecto llamado "Personal" (sin distinguir mayúsculas ni espacios alrededor) sale siempre el primero; el resto, en su orden.
    - Va dentro de un div con scroll vertical si el contenido supera el alto.
    - El texto que no cabe en horizontal se corta con "…".
    - Cada proyecto ocupa dos líneas, alineadas a la izquierda y sin espaciado propio:
      1. El nombre del proyecto.
-     2. De momento, solo el icono `github-alt` (codicons), en el color del texto, si el proyecto tiene repositorios.
+     2. Un icono por cada servicio en el que están sus repositorios (propios o usados), por URL: GitHub si alguno es de `github.com`; GitLab si alguno es de `gitlab.com` o de un host que empieza por `gitlab.` (servidor propio). Sin repositorios de esos servicios, la línea queda vacía.
+     - **GitHub:** icono `github-alt` (codicons), en el color del texto.
         - Es un botón: al pulsarlo sincroniza ese proyecto con GitHub (ver *Sincronización con GitHub* en `spec/data-model.md`), sin abrir el proyecto.
         - Mientras sincroniza, parpadea. El tooltip dice si está sincronizando o por qué falló la última sincronización.
         - Su color indica el resultado de la última sincronización desde que se abrió la app: amarillento (`--theme-color-warning`) si aún no se ha sincronizado, verde (`--theme-color-success`) si fue bien y rojo (`--theme-color-danger`) si falló.
         - Si la última sincronización falló, El tooltip traduce los códigos de error: repo sin cuenta (`github_no_account`, indica dónde asignarla), cuenta sin sesión en `gh` (`github_account_not_logged_in`) y organización con SAML SSO (`github_saml_required`, explica cómo autorizar GitHub CLI).
+     - **GitLab:** el logo de GitLab (`sources/gitlab-logo-600-rgb.svg`, componente `GitlabIcon`, en `currentColor`), detrás del de GitHub. Aún no hay sincronización con GitLab: no es un botón, va en `--theme-color-text-muted` y el tooltip lo dice.
    - **Menú contextual propio:** en el sidebar nunca sale el menú nativo del botón derecho. Cada entrada que lo necesite abre el suyo (`ContextMenu`), con el botón derecho o la tecla de menú contextual; se cierra con Escape, con un clic fuera, al hacer scroll o al cambiar el tamaño de la ventana.
      - Cada opción puede llevar un icono (Lucide) a la izquierda del texto.
      - Proyecto: **Refresh** (*Actualizar desde remoto*, icono `refresh-cw`) sincroniza el proyecto desde GitHub y actualiza el clon local de cada repo (fetch y avance rápido de la rama activa; ver data-model.md). Deshabilitado si no tiene repos o mientras sincroniza.
@@ -90,6 +92,10 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
        - **Verde** (`success`): activa, se puede abrir.
        - **Gris** (`text-muted`): deshabilitada, el repo ya tiene una terminal abierta.
        - **Rojo** (`danger`): deshabilitada, el repo no tiene carpeta local.
+   - **Repositorios del proyecto abierto** (`ProjectRepoMenu`): al pulsar un proyecto se abre su vista, el ToDo muestra todos sus ítems, se selecciona el proyecto y, debajo de su entrada, se despliega la lista de sus repositorios (los mismos que en su menú contextual, propios y añadidos de otros proyectos). La lista se ve mientras el proyecto está abierto.
+     - Cada repositorio (`ProjectRepoMenuItem`) es una línea con su nombre (sin traducir), sangrada bajo el proyecto, y delante el icono `terminal` de codicons con los mismos colores que en el menú contextual: verde si se puede abrir una terminal, gris si ya tiene una y rojo si no tiene carpeta local. A la derecha, el botón `add` de codicons (`RepoTerminalButton`) abre una terminal en su carpeta, sin macro, como la opción del menú contextual; pulsarlo no selecciona el repositorio. Deshabilitado si ya tiene terminal o no tiene carpeta local (el tooltip dice por qué).
+     - Al pulsar un repositorio, el ToDo muestra solo sus ítems: sus macros con sus tareas, dentro de las épicas que las contienen (las épicas sin macros de ese repositorio no aparecen). Se selecciona la macro cuya rama es la activa en la carpeta del repositorio (la de su terminal); si ninguna la tiene, no se selecciona nada. Si el repositorio tiene terminal, se muestra en el minion. Sin ítems de ese repositorio, el ToDo muestra un aviso.
+     - Mientras el ToDo muestra solo los ítems de un repositorio, se marca ese repositorio en lugar del proyecto. Pulsar de nuevo el proyecto vuelve a mostrar todos los ítems.
    - Al terminar una sincronización con GitHub, la vista del proyecto recarga sus ítems.
    - El backend guarda el resultado de la última sincronización de cada proyecto; al arrancar, el frontend se lo pide, porque la sincronización de arranque puede acabar antes de que la vista escuche sus eventos.
    - Al añadir o quitar repositorios de un proyecto, el listado se recarga.
@@ -110,7 +116,7 @@ El logo de la aplicación no va en el sidebar, sino en la barra de título.
      - Cada terminal de Avalon arranca con `AVALON_TERMINAL_ID` (id de la sesión) y `AVALON_AGENT_DIR` (carpeta `agents`, junto al ejecutable). Fuera de las terminales de Avalon el script no hace nada.
      - El script escribe un fichero por evento en `agents`; Avalon lo lee, lo borra y pasa el estado a su terminal. Los eventos de subagentes se ignoran.
      - Limitación: si se interrumpe a Claude (Esc) no salta ningún hook, así que el estado sigue en *trabajando* hasta la siguiente petición.
-   - Al pulsar una terminal se abre su proyecto y se muestra en el panel inferior del minion. Se marca la terminal que está en pantalla.
+   - Al pulsar una terminal se hace lo mismo que al pulsar su repositorio bajo su proyecto: se abre el proyecto, el ToDo muestra solo los ítems del repositorio, se selecciona la macro de la rama activa en la carpeta de la terminal y la terminal se muestra en el panel inferior del minion. Se marca la terminal que está en pantalla.
    - Ocupa como máximo el 40 % del alto del sidebar; si no cabe, hace scroll. Sin terminales, muestra un aviso. Si una terminal no se puede abrir, aparece un error bajo el título.
 5. **Menú "Ajustes"**: fijo en la parte inferior, con el icono `settings-gear` (codicons) delante del texto y un padding vertical pedido en su contenedor (`sidebar__footer`). Abre la vista *Ajustes* (ruta `/settings`). Cada ajuste indica dónde se guarda: en `settings.json` o en la base de datos (ver `spec/data-model.md`).
 
@@ -123,11 +129,13 @@ Dos columnas:
 - **Izquierda:** menú vertical, un `<ul>` con una entrada (`<li>`) por ajuste. Los diseños se aplicarán más adelante.
 - **Derecha:** el ajuste seleccionado.
 
+Orden del menú: *General*, *Commands*, *Theme*, *Accounts*, *Projects* y *Statuses*. Al abrir *Ajustes* se selecciona *General*.
+
 Pulsar una entrada del menú, aunque ya esté activa, vuelve a montar su panel: se recargan los datos y se pierden los cambios sin guardar.
 
 ### Ajuste "Theme"
 
-Primera entrada del menú y ajuste seleccionado al abrir *Ajustes*. Se guarda en `settings.json` (`theme`).
+Tercera entrada del menú. Se guarda en `settings.json` (`theme`).
 
 - Una miniatura por tema disponible (`Light` y `Dark`): un pequeño esquema de la app (sidebar, menú, texto, input y botón) pintado con los colores de ese tema. Al pulsarla se selecciona el tema; la seleccionada se marca con el color de acento. Los nombres de los temas se traducen con i18n.
 - El tema elegido se aplica en el momento (atributo `data-theme` de `<html>`) y se guarda al cambiarlo.
@@ -135,13 +143,22 @@ Primera entrada del menú y ajuste seleccionado al abrir *Ajustes*. Se guarda en
 
 ### Ajuste "General"
 
-Cuarta entrada del menú. Se guarda en `settings.json` (`general`). Cada opción se guarda al cambiarla.
+Primera entrada del menú y ajuste seleccionado al abrir *Ajustes*. Se guarda en `settings.json` (`general`). Cada opción se guarda al cambiarla.
 
 - Check "Ocultar ramas principales (main, develop, master)" (`general.hide_main_branches`), marcado por defecto. Marcado, el desplegable de ramas del popup de macros no muestra `main`, `develop` ni `master` (sin distinguir mayúsculas), así que no se pueden elegir. Si el ítem ya tenía una de ellas, se conserva como opción para no perderla.
 
+### Ajuste "Commands"
+
+Segunda entrada del menú (*Comandos*). Se guarda en la base de datos (`commands`, `command_types`). Como en *Projects*: formulario arriba y catálogo debajo.
+
+- **Formulario** (`CommandForm`): **tipo** (`CommandTypeSelect`, desplegable con los tipos de `command_types`; por defecto, el primero) **comando** (texto, obligatorio; se guarda sin espacios al principio ni al final) y **"Enviar inmediatamente"** (`CheckboxField`, sin marcar por defecto). Vacío, el botón es **"Crear"**; al crear, el formulario pasa a edición del comando guardado. En edición, **"Actualizar"**, **"Borrar"** (lo borra en el momento y vuelve al formulario vacío) y **"Nuevo comando"** (vuelve al formulario vacío).
+- **Catálogo** (`CommandCatalog`): tabla con tipo y comando. El comando va en una línea, cortado con puntos suspensivos (tooltip con el texto completo). Sin comandos, un aviso. Pulsar un comando lo carga en el formulario.
+- Tipos y comandos son datos de la base de datos: no se traducen.
+- Se usan en el menú contextual de la terminal (ver *Panel inferior: terminal*): los de `consola` sin Claude Code en ejecución y los de `agente` con Claude Code en ejecución.
+
 ### Ajuste "Projects"
 
-Se guarda en la base de datos (`projects`, `repos`).
+Quinta entrada del menú. Se guarda en la base de datos (`projects`, `repos`).
 
 **Formulario** (arriba):
 
@@ -151,15 +168,16 @@ Se guarda en la base de datos (`projects`, `repos`).
 - **Fecha límite:** opcional, vacía por defecto. Se guarda como Unix segundos a las 00:00 locales.
 - **Repositorios:** el workspace del proyecto: sus repositorios propios (los creados desde él, su proyecto principal) y los añadidos desde otros proyectos (ver `project_repos` en `spec/data-model.md`).
   - Un proyecto nuevo no tiene repositorios: la sección muestra un aviso hasta que se pulsa "Crear".
-  - Lista de repositorios del proyecto. Cada uno muestra su URL, su ruta local editable, su **rol** y su **descripción**. Los añadidos desde otro proyecto llevan un aviso atenuado: la ruta, el rol, la descripción y la cuenta se comparten con todos los proyectos que lo usan.
+  - Orden de la sección: formulario de repositorio (nuevo o edición), formulario de repositorio existente y, debajo, la **tabla de repositorios** (`ProjectRepoCatalog`). La tabla (o su aviso si está vacía) tiene encima el mismo margen que los formularios de repositorio (`mt-4`, pedido expresamente).
+  - **Tabla de repositorios:** URL, ruta local, rol, cuenta de GitHub (solo repos de `github.com`: el login o "Automática") y origen (*Propio* u *Otro proyecto*). La URL y la ruta van en una línea, cortadas con puntos suspensivos (tooltip con el texto completo). Sin repositorios, un aviso. Al pulsar una fila, el formulario de repositorio pasa a **edición** (`EditRepoForm`) con sus datos.
+  - **Edición de un repositorio** (`EditRepoForm`): la URL se muestra sin poder cambiarla; son editables la ruta, el **rol**, la **descripción** y la cuenta. "Actualizar repositorio" lo guarda en el momento, sin pulsar "Actualizar" del proyecto; Enter en sus campos hace lo mismo y nunca guarda el proyecto. "Nuevo repositorio" vuelve al formulario de repositorio nuevo. Los añadidos desde otro proyecto llevan un aviso atenuado: la ruta, el rol, la descripción y la cuenta se comparten con todos los proyectos que lo usan.
   - **Rol** (`RepoRoleSelect`): desplegable con *Sin indicar*, Frontend, API, Documentación, Arquitectura, Componentes UI, Tests y Otro.
   - **Descripción** (`TextAreaField`): texto libre de varias líneas; qué debe buscar Claude en ese repositorio cuando trabaje en otro del proyecto. Rol y descripción aparecen en el mapa del workspace (`WORKSPACE.md`).
   - Formulario de repositorio nuevo (URL + ruta). "Añadir repositorio" lo guarda en el momento, ya asociado al proyecto; no hace falta pulsar "Actualizar". Pulsar Enter en sus campos solo añade el repositorio, nunca guarda el proyecto. Una URL repetida (en cualquier proyecto) da error.
   - Formulario de **repositorio existente** (`AddExistingRepoForm`): desplegable con los repositorios de otros proyectos que este aún no usa, como `URL (proyecto)`. "Añadir repositorio existente" lo añade en el momento. Sin repositorios por añadir, el desplegable se deshabilita con un aviso. El repositorio se sigue sincronizando con GitHub en su proyecto principal.
   - **Ruta (`PathField`):** input de texto editable más el botón "Examinar…", que abre el selector de carpetas nativo y escribe el resultado en el input. Si se edita a mano, al perder el foco se comprueba que la carpeta existe. Si no existe, el borde se pone rojo, pero no se bloquea el guardado.
-  - Las rutas, roles y descripciones editados se guardan con el proyecto: al pulsar "Actualizar", primero se actualizan los repositorios cambiados y después el proyecto.
-  - **Cuenta de GitHub** (solo repos de `github.com`): desplegable con las cuentas del ajuste *Accounts* más la opción "Automática" (regla de organización o cuenta por defecto). Al lado, el botón "Detectar": prueba las cuentas (primero la de por defecto) y elige la primera con acceso al repositorio; si ninguna tiene acceso, lo dice. La cuenta se guarda con el proyecto, como las rutas.
-  - Los repositorios añadidos desde otro proyecto tienen el botón "Quitar del proyecto" (`UnlinkRepoButton`), que lo quita en el momento. Da error si alguna macro del proyecto usa el repositorio. Los repositorios propios no se pueden quitar.
+  - **Cuenta de GitHub** (solo repos de `github.com`): desplegable con las cuentas del ajuste *Accounts* más la opción "Automática" (regla de organización o cuenta por defecto). Al lado, el botón "Detectar": prueba las cuentas (primero la de por defecto) y elige la primera con acceso al repositorio; si ninguna tiene acceso, lo dice. La cuenta se guarda con "Actualizar repositorio", como las rutas.
+  - En edición, los repositorios añadidos desde otro proyecto tienen el botón "Quitar del proyecto" (`UnlinkRepoButton`), que lo quita en el momento y vuelve al formulario de repositorio nuevo. Da error si alguna macro del proyecto usa el repositorio. Los repositorios propios no se pueden quitar.
 
 Vacío, el botón es **"Crear"**. Al guardar, el formulario pasa a modo edición del proyecto guardado.
 
@@ -167,7 +185,7 @@ Vacío, el botón es **"Crear"**. Al guardar, el formulario pasa a modo edición
 
 ### Ajuste "Statuses"
 
-Tercera entrada del menú (*Estados*). Se guarda en la base de datos (`statuses`). Como en *Projects*: formulario arriba y catálogo debajo.
+Sexta entrada del menú (*Estados*). Se guarda en la base de datos (`statuses`). Como en *Projects*: formulario arriba y catálogo debajo.
 
 - **Formulario** (`StatusForm`): nombre, orden (`position`) y prioridad, que se ven pero no se pueden editar, y la descripción (`statuses.description`), el único campo editable. Sin estado elegido, todo está deshabilitado con un aviso. El botón **Update** (*Actualizar*) guarda la descripción (sin espacios al principio ni al final; puede quedar vacía) y solo se activa si ha cambiado.
 - **Catálogo** (`StatusCatalog`): tabla con orden, nombre, prioridad y descripción, en el orden del ciclo de vida. Pulsar un estado lo carga en el formulario.
@@ -175,7 +193,7 @@ Tercera entrada del menú (*Estados*). Se guarda en la base de datos (`statuses`
 
 ### Ajuste "Accounts"
 
-Cuarta entrada del menú ("Cuentas"). Cuentas de GitHub con las que se sincronizan los repositorios (solo `github.com`). Se guarda en la base de datos (`github_accounts`, `github_owner_rules`); cada cambio se guarda en el momento. Avalon solo guarda el login: los tokens se quedan en GitHub CLI (`gh`).
+Cuarta entrada del menú (*Cuentas*). Cuentas de GitHub con las que se sincronizan los repositorios (solo `github.com`). Se guarda en la base de datos (`github_accounts`, `github_owner_rules`); cada cambio se guarda en el momento. Avalon solo guarda el login: los tokens se quedan en GitHub CLI (`gh`).
 
 - **Lista de cuentas:** cada una muestra avatar, nombre, login, la marca "Por defecto" y su estado, que se comprueba al abrir el ajuste: funciona, token rechazado (401), sin el permiso `repo`, sin sesión en `gh` o error. Si la última sincronización con esa cuenta falló, el borde se pone rojo y se muestra el error.
   - Acciones: "Comprobar", "Usar por defecto" (si no lo es) y "Quitar". Al quitar una cuenta, sus repos pasan a "Automática" y se borran sus reglas.
@@ -268,9 +286,9 @@ Popup modal para crear o editar épicas, macros y tareas (los proyectos se edita
 
 Al cambiar el estado se aplica la propagación descrita en `spec/data-model.md`: hacia abajo a todos los ítems inferiores, y hacia arriba por estado común de los hermanos o por `priority`. Si el ítem tiene ítems inferiores, antes de guardar se muestra un mensaje de confirmación, que será su propio componente con los textos en i18n.
 
-## Personal (`PersonalView`)
+## Agenda (`PersonalView`)
 
-Se abre con el menú *Personal* del sidebar (ruta `/personal`). Es un clon de la vista de proyecto con los ítems de **todos** los proyectos, en tres columnas separadas por separadores arrastrables (anchos no guardados: árbol 360 px, entre 240 y 960; calendario 560 px, entre 360 y 1200):
+Se abre con el menú *Agenda* del sidebar (ruta `/personal`). Es un clon de la vista de proyecto con los ítems de **todos** los proyectos, en tres columnas separadas por separadores arrastrables (anchos no guardados: árbol 360 px, entre 240 y 960; calendario 560 px, entre 360 y 1200):
 
 - **Izquierda: árbol** (`PersonalTree`). Proyecto → épica → macro → tarea, en el orden del sidebar. Cada nivel se sangra bajo su superior. Una sola línea por ítem, sin marco: botón de plegar/expandir, icono del tipo, nombre y, a la derecha, la fecha límite (fecha corta en el idioma de la interfaz; tooltip *Deadline: <fecha>*). Los proyectos son solo raíces: un clic los pliega o expande; no se seleccionan ni se editan aquí.
 - **Centro: minion** (`PersonalMinion`). Solo la pestaña "Notes" del ítem seleccionado (el mismo fichero que en su proyecto). Sin selección, vacío. No hay terminal.
@@ -318,10 +336,16 @@ Dos paneles apilados en vertical, separados por una barra que se arrastra para c
 - El alto se ajusta con el separador y no se guarda (280 px, entre 100 y 900).
 - **Menú contextual** (`TerminalContextMenu`): el botón derecho (o la tecla de menú contextual) sobre la terminal abre el menú propio en lugar del nativo. Tres secciones separadas por una línea (`ContextMenuSeparator`):
   1. **claude** (icono `sparkles` de lucide, en el naranja de Claude, `--theme-color-claude`): escribe en la terminal la línea que arranca Claude Code con el workspace del proyecto (ver *Lanzar Claude con el workspace* en `spec/data-model.md`): los demás repositorios del proyecto, solo de consulta. Solo habilitada si Claude Code no se está ejecutando en esa terminal. Si no se puede preparar (el repositorio no es del proyecto o no tiene carpeta local), el motivo aparece en la terminal, en amarillo, sin enviarse al shell.
-  2. Comandos de Claude Code (icono `square-slash`): `/usage`, `/context`, `/compact` y `/status`, escritos tal cual (sin traducir). Solo habilitados con Claude Code esperando órdenes (*idle* o *done*).
+  2. Comandos guardados en *Ajustes > Commands* (icono `square-slash`), escritos tal cual (sin traducir) y leídos al abrir el menú. Si Claude Code no se está ejecutando en esa terminal, los de tipo `consola`; si se está ejecutando, los de tipo `agente`, habilitados solo con Claude Code esperando órdenes (*idle* o *done*). Sin comandos de ese tipo, la sección y su separador no aparecen. Si el comando tiene marcado *Enviar inmediatamente*, se escribe y se pulsa Enter; si no, solo se escribe en la terminal y espera a que el usuario lo complete o lo envíe.
   3. **Copiar** (icono `copy`): copia el texto seleccionado al abrir el menú; deshabilitada sin selección. **Pegar** (icono `clipboard-paste`): pega el portapapeles como si se escribiera.
   Al cerrarse el menú, el foco vuelve a la terminal.
 - **Barra superior** (`TerminalHeader`), a todo el ancho del panel, de la terminal mostrada: el icono `terminal` (codicons), el icono `github-alt` y el nombre del repositorio (el mismo que en el sidebar), y el icono `git-branch` con la rama activa en su carpeta ("HEAD separado" si está separado; nada fuera de un repositorio git). La rama se relee cada pocos segundos y al volver el foco, como en el sidebar. Texto pequeño y atenuado; los nombres que no caben se cortan con "…". Sin margin ni padding.
   - Al final de la barra, a la derecha, dos botones (codicons):
     - **Maximizar** (`screen-full`): oculta la columna ToDo y da a la terminal el alto máximo que le daría el separador arrastrándolo a mano (todo el alto de la columna, hasta el máximo del separador). Maximizada, el icono pasa a `screen-normal` y al pulsarlo vuelven el ToDo y el alto que tenía. No se guarda; si el panel se cierra, se restaura sola.
     - **Cerrar** (`close`): pide confirmación en un popup modal (`TerminalCloseConfirm`). Si se confirma, se termina la sesión de la terminal (su shell y lo que corre en ella, también Claude Code) y se libera el bloqueo del repositorio. Cancelar o Escape no cambian nada.
+
+## Vista Home
+
+Dashboard (`HomeView`, ruta `/`). De momento, una línea (`CardRow`: tarjetas en horizontal, una al lado de otra) con tres tarjetas `CardCount`: total de proyectos (icono `pickaxe`), de épicas (`gem`, color de épica) y de macros (`boxes`, color de macro), cerradas incluidas. Se leen al abrir la vista.
+
+`CardCount` es una tarjeta con borde fino y un ligero padding interior, sin márgenes exteriores. Recibe icono, nombre, color del icono y el nombre, valor y color del valor. Primera línea: icono y nombre, del mismo tamaño; segunda línea: el valor alineado a la derecha, más grande y en negrita. Todos los tamaños y colores son variables CSS (`--card-count-*`, `--card-row-gap`) en la hoja global.

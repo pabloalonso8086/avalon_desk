@@ -1,7 +1,10 @@
 import SquareSlashIcon from "~icons/lucide/square-slash";
 import { ContextMenuItem } from "~/components/context-menu/ContextMenuItem";
 
-/** A Claude Code slash command of the terminal context menu (e.g. `/usage`), not translated. */
+/**
+ * A saved command of the terminal context menu (Settings > Commands). Its text is user
+ * data, shown as it is, not translated.
+ */
 export function TerminalCommandItem({
   command,
   disabled,
@@ -10,7 +13,7 @@ export function TerminalCommandItem({
 }: {
   command: string;
   disabled: boolean;
-  onSelect: (command: string) => void;
+  onSelect: () => void;
   onClose: () => void;
 }) {
   return (
@@ -18,7 +21,7 @@ export function TerminalCommandItem({
       label={command}
       icon={<SquareSlashIcon className="context-menu-item__icon" aria-hidden="true" />}
       disabled={disabled}
-      onSelect={() => onSelect(command)}
+      onSelect={onSelect}
       onClose={onClose}
     />
   );

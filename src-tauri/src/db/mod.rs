@@ -1,5 +1,7 @@
 //! SQLite access: connection, migrations and per-entity repositories.
 
+pub mod commands;
+pub mod dashboard;
 pub mod item_edit;
 pub mod item_move;
 pub mod macro_merge;
@@ -26,6 +28,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/006_faro_statuses.sql"),
     include_str!("../../migrations/007_macro_github_details.sql"),
     include_str!("../../migrations/008_workspace.sql"),
+    include_str!("../../migrations/009_commands.sql"),
+    include_str!("../../migrations/010_commands_immediately_send.sql"),
 ];
 
 /// Opens (or creates) the database and applies pending migrations.
